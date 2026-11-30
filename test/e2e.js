@@ -55,10 +55,17 @@ for (const d of fs.readdirSync(root)) for (const v of fs.readdirSync(path.join(r
       const it = list.items.find(x => get(get(x, '$0x08ccb621'), '$data')); if (!it) return 'no vehicles';
       const data = get(get(it, '$0x08ccb621'), '$data'), crc = get(it, '$0x5405a4f4');
       const before = d.literal(crc), was = SaveCore.crc32(Uint8Array.from(data.items.map(n => +d.literal(n))));
-      d.set(data.items[0], String((+d.literal(data.items[0]) + 1) & 255)); fixVehicleCrcs();
+      d.set(data.items[64], String((+d.literal(data.items[64]) + 1) & 255)); fixVehicleCrcs();
       const now = SaveCore.crc32(Uint8Array.from(data.items.map(n => +d.literal(n))));
       return [before === String(was), d.literal(crc) === String(now)]; })()`);
     ok(crc === 'no vehicles' || (crc[0] && crc[1]), 'vehicle crc is CRC-32 of its bytes and is refreshed: ' + crc);
+    const plate = await b.evaluate(`(() => { TAB = GROUPS.findIndex(g => g[0] === 'Vehicles'); renderTabs();
+      const inp = [...document.querySelectorAll('#pane input')].find(x => x.maxLength === 8); if (!inp) return 'no vehicles';
+      const was = inp.value; inp.value = 'VICE001'; inp.onchange();
+      const k = blockIndex('Vehicles'), d = STORY.docs[k], it = get(blockRoot(d, k).node, '$0x74b31be3').items.find(x => get(get(x, '$0x08ccb621'), '$data'));
+      const by = Uint8Array.from(get(get(it, '$0x08ccb621'), '$data').items.map(n => +d.literal(n))), c = vehChunks(by)[7];
+      return [was, String.fromCharCode(...by.slice(c.data, c.data + 8)).replace(/\0+$/, '')]; })()`);
+    ok(plate === 'no vehicles' || plate[1] === 'VICE001', 'plate edit writes the blob: ' + plate);
     // settings and player profile tabs render and take an edit
     const other = await b.evaluate(`(() => { const r = [];
       const st = CONTS.find(c => c.c.kind === 'settings'), pl = CONTS.find(c => c.c.kind === 'player');

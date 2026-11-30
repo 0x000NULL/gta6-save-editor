@@ -541,7 +541,7 @@ function renderWords(pane, r) {
 }
 function renderGroup(pane, [title, about, names]) {
   pane.append(el('p', 'muted', esc(about)));
-  const special = { Stats: renderStats, Inventory: renderInventory, Characters: renderCharacters, 'Money & business': renderMoney, 'Story & missions': renderStory };
+  const special = { Stats: renderStats, Inventory: renderInventory, Characters: renderCharacters, 'Money & business': renderMoney, 'Story & missions': renderStory, Vehicles: renderVehicles };
   if (special[title]) special[title](pane);
   for (const n of names) {
     const k = blockIndex(n); if (k < 0) continue;
@@ -725,6 +725,49 @@ function renderStory(pane) {
       for (const it of log.items) { const lab = get(it, '$0x4fadc447'), done = get(it, '$0x' + hx(joaat('Completed')));
         const lit = lab ? d2.literal(get(lab, '$data') || lab) : ''; const tr = el('tr', '', `<td>${esc(hashName(lit) || lit)}</td><td></td>`); if (done) tr.lastChild.append(boolInput(d2, done)); t.append(tr); }
       p.append(el('h3', '', 'Objective log'), t); } }
+}
+// A vehicle blob: [total][0][chunk count], chunks [id][size][flag][data] (chunk 1 has 14 more header bytes after its
+// id), then a 12-byte trailer. Chunk 5 holds the position (floats at data +12/+16/+20), chunk 7 the plate (8 bytes).
+function vehChunks(bytes) {
+  const u32 = o => (bytes[o] | bytes[o + 1] << 8 | bytes[o + 2] << 16 | bytes[o + 3] << 24) >>> 0;
+  if (bytes.length < 24 || u32(0) !== bytes.length) return null;
+  const out = {}; let o = 12;
+  while (o < bytes.length - 12) {
+    const id = u32(o), head = id === 1 ? 18 : 4, size = u32(o + head), data = o + head + 8;
+    if (data + size > bytes.length) return null;
+    out[id] = { data, size }; o = data + size;
+  }
+  return o === bytes.length - 12 ? out : null;
+}
+function renderVehicles(pane) {
+  const k = blockIndex('Vehicles'); if (k < 0) return;
+  const doc = STORY.docs[k], p = el('div', 'panel'); pane.append(p);
+  p.innerHTML = '<h3>Owned vehicles</h3><p class="note">Plate and parked position are decoded from each vehicle\'s blob; the rest of it (model, colours, mods) is bit-packed and not decoded. The blob\'s CRC is refreshed on save. Copy or remove whole vehicles in the Vehicles block below.</p>';
+  const list = get(blockRoot(doc, k).node, '$0x74b31be3');
+  if (!list || list.t !== 'a' || !list.items.length) { p.append(el('p', 'muted', 'No vehicles in this save.')); return; }
+  const t = el('table', 'grid'); t.innerHTML = '<tr><th>save key</th><th>plate</th><th>x</th><th>y</th><th>z</th></tr>';
+  list.items.forEach(it => {
+    const data = get(get(it, '$0x08ccb621'), '$data'); if (!data) return;
+    const nodes = data.items, bytes = () => Uint8Array.from(nodes.map(n => +doc.literal(n)));
+    const ch = vehChunks(bytes()), tr = el('tr', '', `<td>${esc(doc.literal(get(it, '$0x1b60404d')))}</td><td></td><td></td><td></td><td></td>`);
+    t.append(tr); if (!ch) { tr.children[1].textContent = 'unknown layout'; return; }
+    const setBytes = (at, arr) => arr.forEach((v, i) => { if (+doc.literal(nodes[at + i]) !== v) doc.set(nodes[at + i], String(v)); });
+    if (ch[7] && ch[7].size === 8) {
+      const plate = el('input', 'v'); plate.maxLength = 8; plate.value = String.fromCharCode(...bytes().slice(ch[7].data, ch[7].data + 8)).replace(/\0+$/, '');
+      plate.onchange = () => { const s = plate.value.toUpperCase(); if (!/^[ -~]{0,8}$/.test(s)) { plate.classList.add('badv'); plate.title = 'up to 8 plain characters'; return; }
+        plate.classList.remove('badv'); plate.value = s; setBytes(ch[7].data, [...s.padEnd(8, '\0')].map(c => c.charCodeAt(0))); };
+      tr.children[1].append(plate);
+    }
+    if (ch[5] && ch[5].size >= 24) {
+      const dv = () => new DataView(bytes().buffer);
+      [0, 1, 2].forEach(i => { const at = ch[5].data + 12 + 4 * i, inp = el('input', 'v'); inp.style.width = '12ch';
+        inp.value = dv().getFloat32(at, true).toFixed(3);
+        inp.onchange = () => { const x = Number(inp.value); if (!Number.isFinite(x)) { inp.classList.add('badv'); return; } inp.classList.remove('badv');
+          const b = new Uint8Array(4); new DataView(b.buffer).setFloat32(0, x, true); setBytes(at, [...b]); };
+        tr.children[2 + i].append(inp); });
+    }
+  });
+  p.append(t);
 }
 // Before a rebuild: every Vehicles entry's crc is the CRC-32 of its bytes.
 function fixVehicleCrcs() {
