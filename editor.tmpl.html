@@ -6,40 +6,52 @@
 <title>GTA VI save editor (VIctory)</title>
 <meta name="description" content="Edit the game saves VIctory writes, in your browser. Nothing is uploaded.">
 <style>
-:root{--fg:#111;--muted:#6b6b6b;--line:#ddd;--bg:#fff;--hi:#fff3bf;--ok:#0a7a2f;--bad:#b91c1c;--edit:#e8f0fe}
-@media (prefers-color-scheme:dark){:root{--fg:#e6e6e6;--muted:#9a9a9a;--line:#333;--bg:#121212;--hi:#4a3f00;--ok:#4ade80;--bad:#f87171;--edit:#1e2a44}}
-body{font-family:system-ui,sans-serif;color:var(--fg);background:var(--bg);margin:16px auto;max-width:1100px;padding:0 16px;line-height:1.45}
-h1{font-size:1.5em;margin:.2em 0}h2{font-size:1.15em;margin:1.2em 0 .4em}
-code,.mono,input.v,textarea{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:13px}
+:root{--fg:#111;--muted:#6b6b6b;--line:#ddd;--bg:#fff;--hi:#fff3bf;--ok:#0a7a2f;--bad:#b91c1c;--edit:#e8f0fe;--tab:#f3f3f3}
+@media (prefers-color-scheme:dark){:root{--fg:#e6e6e6;--muted:#9a9a9a;--line:#333;--bg:#121212;--hi:#4a3f00;--ok:#4ade80;--bad:#f87171;--edit:#1e2a44;--tab:#1d1d1d}}
+body{font-family:system-ui,sans-serif;color:var(--fg);background:var(--bg);margin:16px auto;max-width:1200px;padding:0 16px;line-height:1.45}
+h1{font-size:1.5em;margin:.2em 0}h2{font-size:1.15em;margin:1.2em 0 .4em}h3{font-size:1em;margin:1em 0 .3em}
+code,.mono,input.v,textarea,select.v{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:13px}
 .muted{color:var(--muted)}.ok{color:var(--ok)}.bad{color:var(--bad)}
 #drop{border:2px dashed var(--line);padding:18px;border-radius:6px;text-align:center}
 #drop.over{border-color:var(--ok)}
 button{font:inherit;padding:4px 10px;cursor:pointer}
+button.s{padding:0 6px;font-size:12px}
 .row{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
-#blocks{flex:0 0 300px;max-height:70vh;overflow:auto;border:1px solid var(--line);border-radius:4px}
+#tabs{display:flex;flex-wrap:wrap;gap:4px;margin:.6em 0;border-bottom:1px solid var(--line)}
+#tabs button{border:1px solid var(--line);border-bottom:none;background:var(--tab);border-radius:4px 4px 0 0}
+#tabs button.sel{background:var(--edit);font-weight:600}
+#blocks{flex:0 0 300px;max-height:75vh;overflow:auto;border:1px solid var(--line);border-radius:4px}
 #blocks div{padding:3px 8px;cursor:pointer;border-bottom:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
 #blocks div.sel{background:var(--edit)}#blocks div.dirty::after{content:" ✎";color:var(--ok)}
-#view{flex:1 1 400px;min-width:0}
+#view{flex:1 1 500px;min-width:0}
 .tree{font-family:ui-monospace,Consolas,monospace;font-size:13px}
 .tree details{margin-left:14px}.tree summary{cursor:pointer}
-.leaf{margin-left:28px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-.k{color:var(--muted)}.k b{color:var(--fg);font-weight:600}
+.leaf{margin-left:28px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:1px 0}
+.k{color:var(--muted)}.k b{color:var(--fg);font-weight:600}.k i{color:var(--fg);text-decoration:underline dotted}
+.ty{color:var(--muted);font-size:11px}
+.note{color:var(--muted);font-family:system-ui,sans-serif;font-size:12px}
 input.v{width:16ch;padding:1px 4px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
-input.v.changed{background:var(--edit)}
+input.v.wide{width:38ch}
+input.v.changed,select.v.changed{background:var(--edit)}
+input.v.badv{outline:2px solid var(--bad)}
 textarea{width:100%;height:55vh;box-sizing:border-box;background:var(--bg);color:var(--fg)}
 table.grid{border-collapse:collapse;font-family:ui-monospace,Consolas,monospace;font-size:13px}
-table.grid td{border:1px solid var(--line);padding:1px 4px}
+table.grid td,table.grid th{border:1px solid var(--line);padding:1px 4px;text-align:left}
 #results div{font-size:13px;padding:2px 0;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #status{white-space:pre-wrap}
 .cont{border:1px solid var(--line);border-radius:4px;padding:8px 12px;margin:8px 0}
+.panel{border:1px solid var(--line);border-radius:4px;padding:8px 12px;margin:8px 0}
+.bits{display:flex;flex-wrap:wrap;gap:2px 10px}
+.pager{margin:6px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 @media (max-width:700px){#blocks{flex-basis:100%;max-height:30vh}}
 </style>
 </head>
 <body>
 <h1>GTA VI save editor <span class="muted">(VIctory)</span></h1>
 <p>Edits the saves <a href="/">VIctory</a> keeps for the title's Xbox Series build v1.0.2.1. It runs entirely in this page:
-your save is never uploaded. Every field can be changed. Most field names are only known as hashes (<code>$0x…</code>);
-the few the game's executable names are shown in bold.</p>
+your save is never uploaded. Every block of the story save is named and every field is typed from the game's own
+save schema, so lists can grow and shrink and new entries get the fields the game expects. Field names in
+<b>bold</b> come from the game; <i>dotted</i> ones were found by dictionary search; the rest show as <code>#hash</code>.</p>
 <ol>
 <li>In the game, open the <b>F1</b> menu and pick <b>EXPORT SAVE</b>. It writes a zip into <code>Saves</code> beside <code>game_scarlett_master.exe</code>.</li>
 <li>Open that zip here (or drop the <code>saves</code> folder from <code>%LOCALAPPDATA%\victory\data\7952987A</code>), edit, and press <b>Download edited save</b>.</li>
@@ -51,11 +63,8 @@ the few the game's executable names are shown in bold.</p>
 <p id="status" class="muted"></p>
 <div id="app" hidden>
   <h2>Save containers</h2><div id="conts"></div>
-  <h2>Search</h2>
-  <p><input id="q" class="v" style="width:min(420px,100%)" placeholder="a value, a $0x hash, or a known name"> <span id="qn" class="muted"></span></p>
-  <div id="results"></div>
-  <h2 id="bh">Story blocks</h2>
-  <div class="row"><div id="blocks"></div><div id="view"><p class="muted">Pick a block.</p></div></div>
+  <div id="tabs"></div>
+  <div id="pane"></div>
   <h2>Save</h2>
   <p><button id="dl" type="button">Download edited save</button> <span id="dlmsg" class="muted"></span></p>
 </div>
@@ -66,101 +75,377 @@ the few the game's executable names are shown in bold.</p>
 /*SAVECORE*/
 </script>
 <script>
-const NAMES = /*NAMES*/;
+const NAMES = /*NAMES*/;     // hash -> name the game itself holds
+const GUESS = /*GUESS*/;     // hash -> name found by dictionary search (likely, not proven)
+const SCHEMA = /*SCHEMA*/;   // {s: {struct: [base, size, members]}, b: {block: struct}}; member = [hash, type, sub, extra, count]
+const NOTES = /*NOTES*/;     // "member" or "block/member" -> what it is
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const keyName = k => { const m = /^\$0x([0-9a-f]{8})$/.exec(k); return m && NAMES[m[1]] ? `<b>${esc(NAMES[m[1]])}</b> <span>${esc(k)}</span>` : esc(k); };
+const hx = h => (h >>> 0).toString(16).padStart(8, '0');
+const nameOf = h => NAMES[h] || GUESS[h] || null;
+const keyHtml = h => NAMES[h] ? `<b>${esc(NAMES[h])}</b>` : GUESS[h] ? `<i title="name found by dictionary search">${esc(GUESS[h])}</i>` : `#${h}`;
+const keyName = k => { const m = /^\$0x([0-9a-f]{8})$/.exec(k); return m ? keyHtml(m[1]) : esc(k); };
 const status = (msg, cls = 'muted') => { $('status').className = cls; $('status').textContent = msg; };
+function joaat(s) { let h = 0; for (const ch of new TextEncoder().encode(s)) { const c = ch > 127 ? ch - 256 : ch; h = (h + c) >>> 0; h = (h + (h << 10)) >>> 0; h = (h ^ (h >>> 6)) >>> 0; }
+  h = (h + (h << 3)) >>> 0; h = (h ^ (h >>> 11)) >>> 0; return (h + (h << 15)) >>> 0; }
+const NAMEIDX = (() => { const m = new Map(); for (const src of [GUESS, NAMES]) for (const [h, n] of Object.entries(src)) m.set(n.toLowerCase(), h); return m; })();
 
-// JSON with positions: leaves remember where their literal sits in the text, so an edit replaces only that literal
-// and every other byte of the block (number formats included) stays as the game wrote it.
+// ------------------------------------------------------------------------------------------------- JSON with positions
+// Leaves and containers remember where they sit in the text, so an edit replaces only that span and every other byte
+// of the block (number formats included) stays as the game wrote it.
 function parseSpans(text) {
   let i = 0;
   const ws = () => { while (i < text.length && ' \t\r\n'.includes(text[i])) i++; };
   const fail = m => { throw new Error(`${m} at ${i}`); };
   function str() { const s = i; i++; while (text[i] !== '"') { if (text[i] === '\\') i++; i++; if (i >= text.length) fail('unterminated string'); } i++; return [s, i]; }
   function val() {
-    ws(); const c = text[i];
-    if (c === '{') { i++; const keys = [], vals = []; ws(); if (text[i] === '}') { i++; return { t: 'o', keys, vals }; }
+    ws(); const c = text[i], s = i;
+    if (c === '{') { i++; const keys = [], vals = []; ws(); if (text[i] === '}') { i++; return { t: 'o', keys, vals, s, e: i }; }
       for (;;) { ws(); const [a, b] = str(); keys.push(JSON.parse(text.slice(a, b))); ws(); if (text[i++] !== ':') fail('expected :'); vals.push(val()); ws();
-        if (text[i] === ',') { i++; continue; } if (text[i++] !== '}') fail('expected }'); return { t: 'o', keys, vals }; } }
-    if (c === '[') { i++; const items = []; ws(); if (text[i] === ']') { i++; return { t: 'a', items }; }
-      for (;;) { items.push(val()); ws(); if (text[i] === ',') { i++; continue; } if (text[i++] !== ']') fail('expected ]'); return { t: 'a', items }; } }
-    if (c === '"') { const [s, e] = str(); return { t: 's', s, e }; }
+        if (text[i] === ',') { i++; continue; } if (text[i++] !== '}') fail('expected }'); return { t: 'o', keys, vals, s, e: i }; } }
+    if (c === '[') { i++; const items = []; ws(); if (text[i] === ']') { i++; return { t: 'a', items, s, e: i }; }
+      for (;;) { items.push(val()); ws(); if (text[i] === ',') { i++; continue; } if (text[i++] !== ']') fail('expected ]'); return { t: 'a', items, s, e: i }; } }
+    if (c === '"') { const [a, b] = str(); return { t: 's', s: a, e: b }; }
     const m = /^(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)/.exec(text.slice(i, i + 40));
     if (!m) fail('unexpected ' + JSON.stringify(c));
-    const s = i; i += m[0].length; return { t: m[0][0] === 't' || m[0][0] === 'f' ? 'b' : m[0] === 'null' ? 'z' : 'n', s, e: i };
+    i += m[0].length; return { t: m[0][0] === 't' || m[0][0] === 'f' ? 'b' : m[0] === 'null' ? 'z' : 'n', s, e: i };
   }
   const root = val(); ws(); if (i !== text.length) fail('trailing text'); return root;
 }
-// A JSON document being edited: original text, its span tree, and the pending literal replacements.
+const get = (n, key) => n && n.t === 'o' ? n.vals[n.keys.indexOf(key)] : undefined;
+// A block being edited: the game's text, the current base text, and pending leaf replacements over the base.
 class Doc {
-  constructor(text, onchange) { this.text = text; this.tree = null; this.edits = new Map(); this.onchange = onchange; }
+  constructor(text, onchange) { this.orig = text; this.text = text; this.tree = null; this.edits = new Map(); this.onchange = onchange; this.gen = 0; }
   get root() { return this.tree || (this.tree = parseSpans(this.text)); }
   literal(n) { return this.edits.has(n.s) ? this.edits.get(n.s)[1] : this.text.slice(n.s, n.e); }
   original(n) { return this.text.slice(n.s, n.e); }
   set(n, lit) { if (lit === this.original(n)) this.edits.delete(n.s); else this.edits.set(n.s, [n.e, lit]); this.onchange(); }
-  get dirty() { return this.edits.size > 0; }
+  get dirty() { return this.text !== this.orig || this.edits.size > 0; }
   result() {
     if (!this.edits.size) return this.text;
     let out = '', at = 0;
     for (const s of [...this.edits.keys()].sort((a, b) => a - b)) { const [e, lit] = this.edits.get(s); out += this.text.slice(at, s) + lit; at = e; }
     return out + this.text.slice(at);
   }
-  replace(text) { parseSpans(text); this.text = text; this.tree = null; this.edits.clear(); this.onchange(); }
+  // Structural change: f(text, root) returns the new text. Pending leaf edits are folded in first.
+  splice(f) { const base = this.result(), root = parseSpans(base), next = f(base, root); parseSpans(next); this.text = next; this.tree = null; this.edits.clear(); this.gen++; this.onchange(); }
+  replace(text) { parseSpans(text); this.text = text; this.tree = null; this.edits.clear(); this.gen++; this.onchange(); }
+  reset() { this.text = this.orig; this.tree = null; this.edits.clear(); this.gen++; this.onchange(); }
 }
-// Turns what was typed into a literal of the original's kind (keeps a number's decimal places).
-function toLiteral(orig, kind, typed) {
-  if (kind === 's') return JSON.stringify(typed);
-  if (kind === 'b') { if (typed !== 'true' && typed !== 'false') throw new Error('true or false'); return typed; }
-  if (kind === 'n') {
-    const t = typed.trim(); if (!/^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(t)) throw new Error('not a number');
-    const dec = /\.(\d+)/.exec(orig);
-    if (dec && !/[.eE]/.test(t)) return t + '.' + '0'.repeat(dec[1].length);
-    const tdec = /\.(\d+)$/.exec(t);
-    if (dec && tdec && tdec[1].length < dec[1].length) return t + '0'.repeat(dec[1].length - tdec[1].length);
-    if (!dec && /[.eE]/.test(orig) === false && /[.eE]/.test(t)) throw new Error('this field holds whole numbers');
-    return t;
+// Path of keys/indices -> node in a span tree.
+const walkPath = (n, path) => { for (const p of path) { n = typeof p === 'number' ? n.items[p] : get(n, p); if (!n) return null; } return n; };
+
+// ------------------------------------------------------------------------------------------------- schema
+const T = { BOOL: 0, S8: 1, U8: 2, S16: 3, U16: 4, S32: 5, U32: 6, F32: 7, STR: 11, STRUCT: 12, ARRAY: 13, ENUM: 14, BITSET: 15, MAP: 16, VEC3: 20, I64: 31, U64: 32, GUID: 39 };
+const TNAME = { 0: 'bool', 1: 's8', 2: 'u8', 3: 's16', 4: 'u16', 5: 's32', 6: 'u32', 7: 'float', 11: 'string', 12: 'struct', 13: 'list', 14: 'enum', 15: 'bits', 16: 'map', 20: 'vector', 21: 'value', 31: 'int64', 32: 'uint64', 39: 'guid', 40: 'vector' };
+const RANGE = { 1: [-128n, 127n], 2: [0n, 255n], 3: [-32768n, 32767n], 4: [0n, 65535n], 5: [-(2n ** 31n), 2n ** 31n - 1n], 6: [0n, 2n ** 32n - 1n],
+  14: [-(2n ** 31n), 2n ** 32n - 1n], 31: [-(2n ** 63n), 2n ** 63n - 1n], 32: [0n, 2n ** 64n - 1n] };
+const memCache = new Map();
+function members(sn) {   // base members first, as the game writes them
+  if (memCache.has(sn)) return memCache.get(sn);
+  const s = SCHEMA.s[sn]; const out = s ? [...(s[0] ? members(s[0]) : []), ...s[2]] : [];
+  memCache.set(sn, out); return out;
+}
+const DYNAMIC = sub => ![1, 4, 11].includes(sub);
+const CONTENT = { 1: 'char_array', 2: 'char_array', 3: 'short_array', 4: 'short_array', 5: 'int_array', 6: 'int_array', 14: 'int_array', 31: 'int64_array', 32: 'int64_array', 7: 'float_array' };
+const f6 = x => (Object.is(x, -0) ? 0 : x).toFixed(6);
+// New value text for a member, as the game would write it.
+function defaultText(m, depth = 0) {
+  const [h, t, sub, ex] = m;
+  switch (t) {
+    case T.BOOL: return 'false';
+    case T.F32: return f6(0);
+    case T.VEC3: case 40: return `{"$x":${f6(0)},"$y":${f6(0)},"$z":${f6(0)}}`;
+    case T.GUID: return '{"$data":"00000000-0000-0000-0000-000000000000"}';
+    case T.STR: return sub === 14 ? '{"$data":"0x0000000000000000"}' : sub === 3 || sub === 8 ? '{"$data":""}' : '{"$data":"0x00000000"}';
+    case T.STRUCT: return structDefault(ex, sub === 3, depth);
+    case T.ARRAY: { const e = ex; return !e || e[1] === T.STRUCT || e[1] === T.STR || e[1] === T.BOOL || !CONTENT[e[1]] ? '[]' : `{"$content":"${CONTENT[e[1]]}"}`; }
+    case T.BITSET: return '{"$bits":0,"$content":"int_array"}';
+    case T.MAP: return '[]';
+    default: return '0';
   }
-  throw new Error('null cannot be edited here; use raw JSON');
 }
-const shown = (doc, n) => n.t === 's' ? JSON.parse(doc.literal(n)) : doc.literal(n);
-function leafInput(doc, n, onDone) {
-  const inp = document.createElement('input'); inp.className = 'v'; inp.value = shown(doc, n);
-  if (doc.edits.has(n.s)) inp.classList.add('changed');
+function structDefault(sn, poly, depth = 0) {
+  if (!sn || depth > 12) return '{}';
+  const parts = members(sn).map(m => `"$0x${m[0]}":${defaultText(m, depth + 1)}`);
+  if (poly) parts.unshift(`"$type":${parseInt(sn, 16)}`);
+  return '{' + parts.join(',') + '}';
+}
+// The struct a JSON object holds: polymorphic objects carry "$type".
+function typeOf(doc, node, sn) {
+  const t = get(node, '$type'); if (!t) return sn;
+  const lit = doc.literal(t).replace(/"/g, '');
+  const h = lit.startsWith('0x') ? lit.slice(2).padStart(8, '0') : hx(Number(BigInt(lit) & 0xffffffffn));
+  return SCHEMA.s[h] ? h : sn;
+}
+const memberOf = (sn, key) => { const m = /^\$0x([0-9a-f]{8})$/.exec(key); return m ? members(sn).find(x => x[0] === m[1]) : null; };
+
+// ------------------------------------------------------------------------------------------------- value inputs
+function numLiteral(m, typed, orig) {
+  const t = typed.trim(), ty = m ? m[1] : null;
+  if (ty === null && orig !== undefined && /[.eE]/.test(orig)) {   // untyped float: keep the original's decimal places
+    const x = Number(t); if (!Number.isFinite(x) || t === '') throw new Error('not a number');
+    const dec = /\.(\d+)/.exec(orig); return dec ? x.toFixed(dec[1].length) : String(x);
+  }
+  if (ty === T.F32) { const x = Number(t); if (!Number.isFinite(x) || t === '') throw new Error('not a number'); return f6(x); }
+  if (!/^-?\d+$/.test(t) && !/^0x[0-9a-f]+$/i.test(t)) throw new Error('whole number (or 0x hex)');
+  const v = BigInt(t.startsWith('-') ? t : t.replace(/^(0x)/i, '0x'));
+  const r = RANGE[ty]; if (r && (v < r[0] || v > r[1])) throw new Error(`out of range ${r[0]}…${r[1]}`);
+  return v.toString();
+}
+function hashLiteral(sub, typed) {
+  let t = typed.trim(); const wide = sub === 14;
+  const lk = NAMEIDX.get(t.toLowerCase());
+  if (!/^0x[0-9a-f]+$/i.test(t)) t = '0x' + (lk || hx(joaat(t.toLowerCase())));
+  const v = BigInt(t); if (v >= (wide ? 2n ** 64n : 2n ** 32n)) throw new Error('too large');
+  return JSON.stringify('0x' + v.toString(16).padStart(wide ? 16 : 8, '0'));
+}
+function inputFor(doc, n, m, onDone, opts = {}) {
+  const inp = document.createElement('input'); inp.className = 'v' + (opts.wide ? ' wide' : '');
+  const show = () => { const lit = doc.literal(n); inp.value = n.t === 's' ? JSON.parse(lit) : lit; inp.classList.toggle('changed', doc.edits.has(n.s)); };
+  show();
   inp.onchange = () => {
-    try { doc.set(n, toLiteral(doc.original(n), n.t, inp.value)); inp.classList.toggle('changed', doc.edits.has(n.s)); inp.title = ''; inp.style.outline = ''; onDone && onDone(); }
-    catch (e) { inp.title = e.message; inp.style.outline = '2px solid var(--bad)'; }
+    try {
+      let lit;
+      if (opts.hash !== undefined) lit = hashLiteral(opts.hash, inp.value);
+      else if (opts.guid) { if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(inp.value.trim())) throw new Error('a GUID like 00000000-0000-0000-0000-000000000000'); lit = JSON.stringify(inp.value.trim().toLowerCase()); }
+      else if (n.t === 's') lit = JSON.stringify(inp.value);
+      else lit = numLiteral(m, inp.value, doc.original(n));
+      doc.set(n, lit); show(); inp.classList.remove('badv'); inp.title = ''; onDone && onDone();
+    } catch (e) { inp.classList.add('badv'); inp.title = e.message; }
   };
   return inp;
 }
-function renderTree(doc, node, label, depth = 0) {
-  if (node.t === 'o' || node.t === 'a') {
-    const d = document.createElement('details'), sm = document.createElement('summary');
-    const n = node.t === 'o' ? node.keys.length : node.items.length;
-    sm.innerHTML = `<span class="k">${label}</span> <span class="muted">${node.t === 'o' ? `{${n}}` : `[${n}]`}</span>`;
-    d.append(sm); let built = false;
-    const build = () => { if (built) return; built = true;
-      const kids = node.t === 'o' ? node.keys.map((k, j) => [keyName(k), node.vals[j]]) : node.items.map((v, j) => [String(j), v]);
-      for (const [k, v] of kids) d.append(renderTree(doc, v, k, depth + 1)); };
-    d.addEventListener('toggle', build);
-    if (depth < 2 && n <= 64) { d.open = true; build(); }
-    return d;
+function boolInput(doc, n) {
+  const c = document.createElement('input'); c.type = 'checkbox'; c.checked = doc.literal(n) === 'true';
+  c.onchange = () => doc.set(n, c.checked ? 'true' : 'false'); return c;
+}
+const hashName = lit => { const m = /^"?0x([0-9a-f]{8})"?$/.exec(lit); return m && nameOf(m[1]); };
+
+// ------------------------------------------------------------------------------------------------- schema-aware tree
+// ctx = {doc, path}; m = member descriptor (or null when unknown), sn = struct when the node is a struct.
+function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
+function noteFor(blockHash, h) { return NOTES[`${blockHash}/${h}`] || NOTES[h] || ''; }
+function labelHtml(key, m, blockHash) {
+  const k = keyName(key), ty = m ? (TNAME[m[1]] || m[1]) : '', note = m ? noteFor(blockHash, m[0]) : '';
+  return `<span class="k">${k}</span> <span class="ty">${ty}</span>${note ? ` <span class="note">${esc(note)}</span>` : ''}`;
+}
+function renderNode(ctx, node, key, m, sn, depth) {
+  const { doc } = ctx;
+  if (m && m[1] === T.STRUCT || (!m && node.t === 'o' && sn)) {
+    const s = m ? typeOf(doc, node, m[3]) : sn;
+    return renderStruct(ctx, node, key, m, s, depth);
   }
-  const row = document.createElement('div'); row.className = 'leaf';
-  row.innerHTML = `<span class="k">${label}</span>`;
-  if (node.t === 'b') {
-    const sel = document.createElement('select'); sel.innerHTML = '<option>true</option><option>false</option>'; sel.value = doc.literal(node);
-    sel.onchange = () => doc.set(node, sel.value); row.append(sel);
-  } else if (node.t === 'z') row.append(Object.assign(document.createElement('span'), { className: 'muted', textContent: 'null' }));
-  else row.append(leafInput(doc, node));
+  if (m && (m[1] === T.ARRAY || m[1] === T.MAP)) return renderArray(ctx, node, key, m, depth);
+  if (m && m[1] === T.BITSET) return renderBits(ctx, node, key, m);
+  if (node.t === 'o' || node.t === 'a') return renderGeneric(ctx, node, key, m, depth);
+  const row = el('div', 'leaf', labelHtml(key, m, ctx.block));
+  if (node.t === 'b') row.append(boolInput(doc, node));
+  else if (node.t === 'z') row.append(el('span', 'muted', 'null'));
+  else row.append(inputFor(doc, node, m, null, {}));
   return row;
+}
+function renderStruct(ctx, node, key, m, sn, depth) {
+  const { doc } = ctx;
+  // leaf-like structs: {"$data": ...} strings/guids, vectors
+  if (node.t === 'o' && node.keys.length && node.keys.every(k => k === '$data')) return renderDataLeaf(ctx, node, key, m);
+  if (node.t === 'o' && node.keys.every(k => ['$x', '$y', '$z', '$w'].includes(k)) && node.keys.length) return renderVec(ctx, node, key, m);
+  const d = el('details'), sm = el('summary');
+  const n = node.t === 'o' ? node.keys.length : 0;
+  sm.innerHTML = labelHtml(key, m, ctx.block) + ` <span class="muted">{${n}}</span>`;
+  d.append(sm); let built = false;
+  const build = () => { if (built) return; built = true;
+    if (node.t !== 'o') { d.append(renderGeneric(ctx, node, 'value', null, depth + 1)); return; }
+    node.keys.forEach((k, j) => {
+      if (k === '$type') { const t = node.vals[j], lit = doc.literal(t); d.append(el('div', 'leaf', `<span class="k">$type</span> <span class="muted">${esc(lit)} ${esc(nameOf(typeOf(doc, node, sn)) || '#' + typeOf(doc, node, sn))}</span>`)); return; }
+      d.append(renderNode(ctx, node.vals[j], k, sn ? memberOf(sn, k) : null, null, depth + 1));
+    });
+    if (sn) { // members the schema has but this object lacks
+      const missing = members(sn).filter(x => !node.keys.includes('$0x' + x[0]));
+      if (missing.length) { const b = el('button', 's', `add ${missing.length} missing field(s)`); b.type = 'button';
+        b.onclick = () => { doc.splice((text) => { const at = node.e - 1, sep = node.keys.length ? ',' : ''; return text.slice(0, at) + sep + missing.map(x => `"$0x${x[0]}":${defaultText(x)}`).join(',') + text.slice(at); }); ctx.rerender(); };
+        d.append(el('div', 'leaf')); d.lastChild.append(b); }
+    }
+  };
+  d.addEventListener('toggle', build);
+  if (depth < 3 && n <= 40) { d.open = true; build(); }
+  return d;
+}
+function renderDataLeaf(ctx, node, key, m) {
+  const { doc } = ctx, v = node.vals[0], row = el('div', 'leaf', labelHtml(key, m, ctx.block));
+  if (v.t !== 's') { row.append(inputFor(doc, v, m)); return row; }
+  const lit = doc.literal(v), isHash = /^"0x[0-9a-f]+"$/.test(lit) && (!m || m[1] === T.STR);
+  if (m && m[1] === T.GUID || /^"[0-9a-f]{8}-/.test(lit)) row.append(inputFor(doc, v, m, null, { guid: true, wide: true }));
+  else if (isHash) {
+    const nm = el('span', 'muted'); const upd = () => { nm.textContent = hashName(doc.literal(v)) || ''; };
+    row.append(inputFor(doc, v, m, upd, { hash: m ? m[2] : 7 }), nm); upd();
+    nm.title = 'type a hex hash, or a name to hash it';
+  } else row.append(inputFor(doc, v, m, null, { wide: true }));
+  return row;
+}
+function renderVec(ctx, node, key, m) {
+  const row = el('div', 'leaf', labelHtml(key, m, ctx.block));
+  node.keys.forEach((k, j) => { row.append(el('span', 'muted', k.slice(1))); row.append(inputFor(ctx.doc, node.vals[j], [0, T.F32, 0])); });
+  return row;
+}
+function renderBits(ctx, node, key, m) {
+  const { doc } = ctx, d = el('details'); d.innerHTML = `<summary>${labelHtml(key, m, ctx.block)}</summary>`;
+  const bitsN = get(node, '$bits'), data = get(node, '$data');
+  const nbits = bitsN ? Number(doc.literal(bitsN)) : 0;
+  const words = data ? data.items.map(w => Number(BigInt(JSON.parse(doc.literal(w))))) : [];
+  const box = el('div', 'bits leaf');
+  for (let b = 0; b < Math.max(nbits, words.length * 32); b++) {
+    const c = el('label'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = !!((words[b >> 5] >>> (b & 31)) & 1);
+    cb.onchange = () => { const w = data.items[b >> 5]; if (!w) return; let x = Number(BigInt(JSON.parse(doc.literal(w)))); x = cb.checked ? (x | (1 << (b & 31))) >>> 0 : (x & ~(1 << (b & 31))) >>> 0; doc.set(w, JSON.stringify('0x' + hx(x))); };
+    c.append(cb, ' ' + b); box.append(c);
+  }
+  if (!words.length) box.append(el('span', 'muted', 'no bits stored'));
+  d.append(box); return d;
+}
+// Lists: struct lists get add/duplicate/remove; number lists ({"$content","$data"}) get a grid.
+function renderArray(ctx, node, key, m, depth) {
+  const { doc } = ctx, elem = m[3], fixed = !DYNAMIC(m[2]) && m[1] === T.ARRAY, cap = fixed ? m[4] : Infinity;
+  const isPrim = node.t === 'o' && node.keys.includes('$content');
+  const items = isPrim ? (get(node, '$data') ? get(node, '$data').items : []) : node.t === 'a' ? node.items : [];
+  const d = el('details'), sm = el('summary');
+  sm.innerHTML = labelHtml(key, m, ctx.block) + ` <span class="muted">[${items.length}${fixed ? ` of ${cap}` : ''}]</span>`;
+  d.append(sm); let built = false;
+  const build = () => { if (built) return; built = true;
+    const bar = el('div', 'leaf');
+    const canAdd = items.length < cap;
+    if (canAdd) { const add = el('button', 's', m[1] === T.MAP ? 'add entry' : 'add'); add.type = 'button'; add.onclick = () => addItem(ctx, node, m, isPrim); bar.append(add); }
+    if (isPrim && items.length) {
+      const all = el('button', 's', 'set all…'); all.type = 'button';
+      all.onclick = () => { const v = prompt('Value for every entry'); if (v === null) return; try { const lit = numLiteral(elem, v); items.forEach(n => doc.set(n, lit)); ctx.rerender(); } catch (e) { status(e.message, 'bad'); } };
+      bar.append(all);
+    }
+    d.append(bar);
+    if (isPrim) { d.append(primGrid(ctx, node, items, elem, fixed)); return; }
+    const PAGE = 100; let page = 0;
+    const list = el('div'), pager = el('div', 'pager');
+    const show = () => {
+      list.innerHTML = ''; pager.innerHTML = '';
+      items.slice(page * PAGE, page * PAGE + PAGE).forEach((it, jj) => {
+        const j = page * PAGE + jj;
+        let label = `[${j}]`;
+        const kk = get(it, '$key'); if (kk) { const kl = doc.literal(kk); label += ' ' + (hashName(kl) || kl); }
+        const sub = elem ? renderNode(ctx, it, label, elem[1] === T.STRUCT ? elem : m[1] === T.MAP ? (m[3] && m[3][1]) : elem, null, depth + 1)
+                         : renderGeneric(ctx, it, label, null, depth + 1);
+        const tools = el('span');
+        const dup = el('button', 's', 'duplicate'); dup.type = 'button'; dup.title = 'copy this entry to the end';
+        dup.onclick = () => { if (items.length >= cap) return; doc.splice((text, root) => { const arr = walkPath(root, ctx.pathOf(node)), last = arr.items[arr.items.length - 1]; const src = text.slice(arr.items[j].s, arr.items[j].e); return text.slice(0, last.e) + ',' + src + text.slice(last.e); }); ctx.rerender(); };
+        const del = el('button', 's', 'remove'); del.type = 'button';
+        del.onclick = () => { if (fixed) return; removeItem(ctx, node, j, false); };
+        if (!fixed) tools.append(dup, del);
+        const holder = sub.tagName === 'DETAILS' ? sub.querySelector('summary') : sub; holder.append(' ', tools);
+        list.append(sub);
+      });
+      const pages = Math.ceil(items.length / PAGE);
+      if (pages > 1) for (let p = 0; p < pages; p++) { const b = el('button', 's', `${p * PAGE}–${Math.min(items.length, p * PAGE + PAGE) - 1}`); b.type = 'button'; if (p === page) b.disabled = true; b.onclick = () => { page = p; show(); }; pager.append(b); }
+    };
+    show(); d.append(pager, list);
+  };
+  d.addEventListener('toggle', build);
+  if (depth < 3 && items.length <= 20) { d.open = true; build(); }
+  return d;
+}
+function primGrid(ctx, node, items, elem, fixed) {
+  const { doc } = ctx, wrap = el('div', 'leaf'), PAGE = 256; let page = 0;
+  const t = el('table', 'grid'), pager = el('div', 'pager');
+  const isHashList = elem && (elem[1] === T.U32) && items.length && items.slice(0, 50).some(n => { const v = Number(doc.literal(n)); return v > 65535 && nameOf(hx(v)); });
+  const show = () => {
+    t.innerHTML = ''; pager.innerHTML = '';
+    let tr;
+    items.slice(page * PAGE, page * PAGE + PAGE).forEach((n, jj) => {
+      const j = page * PAGE + jj;
+      if (jj % 8 === 0) { tr = el('tr'); tr.append(el('th', 'muted', String(j))); t.append(tr); }
+      const td = el('td'); const inp = inputFor(doc, n, elem); inp.style.width = '11ch'; td.append(inp);
+      if (isHashList) { const v = Number(doc.literal(n)) >>> 0, nm = nameOf(hx(v)); if (nm) td.title = nm; }
+      if (!fixed) { const x = el('button', 's', '×'); x.type = 'button'; x.title = 'remove'; x.onclick = () => removeItem(ctx, node, j, true); td.append(x); }
+      tr.append(td);
+    });
+    const pages = Math.ceil(items.length / PAGE);
+    if (pages > 1) for (let p = 0; p < pages; p++) { const b = el('button', 's', String(p * PAGE)); b.type = 'button'; if (p === page) b.disabled = true; b.onclick = () => { page = p; show(); }; pager.append(b); }
+  };
+  show(); wrap.append(pager, t); return wrap;
+}
+function addItem(ctx, node, m, isPrim) {
+  const { doc } = ctx, elem = m[3];
+  let val;
+  if (m[1] === T.MAP) {
+    const k = prompt('Key for the new entry: a name or 0x hash'); if (k === null) return;
+    let keyLit; try { keyLit = hashLiteral(7, k); } catch (e) { status(e.message, 'bad'); return; }
+    const vm = elem && elem[1], vs = vm && vm[1] === T.STRUCT ? structDefault(vm[3], vm[2] === 3) : '{}';
+    val = '{"$key":' + keyLit + (vs.length > 2 ? ',' + vs.slice(1) : '}');
+  } else if (isPrim) val = elem && elem[1] === T.F32 ? f6(0) : '0';
+  else val = elem ? defaultText(elem) : '{}';
+  doc.splice((text, root) => {
+    const n = walkPath(root, ctx.pathOf(node));
+    if (isPrim) {
+      const data = get(n, '$data');
+      if (data) { const at = data.e - 1; return text.slice(0, at) + (data.items.length ? ',' : '') + val + text.slice(at); }
+      const at = n.e - 1; return text.slice(0, at) + ',"$data":[' + val + ']' + text.slice(at);
+    }
+    const at = n.e - 1; return text.slice(0, at) + (n.items.length ? ',' : '') + val + text.slice(at);
+  });
+  ctx.rerender();
+}
+function removeItem(ctx, node, j, isPrim) {
+  ctx.doc.splice((text, root) => {
+    let arr = walkPath(root, ctx.pathOf(node)); if (isPrim) arr = get(arr, '$data');
+    const it = arr.items[j], n = arr.items.length;
+    if (n === 1) {
+      if (isPrim) { const obj = walkPath(root, ctx.pathOf(node)), k = obj.keys.indexOf('$data'), prev = obj.vals[k - 1]; return text.slice(0, prev.e) + text.slice(arr.e); }
+      return text.slice(0, arr.s + 1) + text.slice(arr.e - 1);
+    }
+    if (j < n - 1) return text.slice(0, it.s) + text.slice(arr.items[j + 1].s);
+    return text.slice(0, arr.items[j - 1].e) + text.slice(it.e);
+  });
+  ctx.rerender();
+}
+function renderGeneric(ctx, node, key, m, depth) {
+  const { doc } = ctx;
+  if (node.t !== 'o' && node.t !== 'a') return renderNode(ctx, node, key, null, null, depth);
+  if (node.t === 'o' && node.keys.length === 1 && node.keys[0] === '$data') return renderDataLeaf(ctx, node, key, m);
+  const d = el('details'), sm = el('summary'), n = node.t === 'o' ? node.keys.length : node.items.length;
+  sm.innerHTML = `<span class="k">${typeof key === 'string' && key.startsWith('$') ? keyName(key) : esc(key)}</span> <span class="muted">${node.t === 'o' ? `{${n}}` : `[${n}]`}</span>`;
+  d.append(sm); let built = false;
+  const build = () => { if (built) return; built = true;
+    const kids = node.t === 'o' ? node.keys.map((k, j) => [k, node.vals[j]]) : node.items.map((v, j) => [`[${j}]`, v]);
+    for (const [k, v] of kids.slice(0, 500)) d.append(renderGeneric(ctx, v, k, null, depth + 1));
+    if (kids.length > 500) d.append(el('div', 'leaf muted', `${kids.length - 500} more: use raw JSON`)); };
+  d.addEventListener('toggle', build);
+  if (depth < 2 && n <= 40) { d.open = true; build(); }
+  return d;
+}
+// Renders one story block (doc) into holder with the schema of its struct.
+function blockRoot(doc, k) {   // the node holding the block's struct, and that struct
+  const r = STORY, e = r.c.jsav.entries[k], h = hx(e.hash), root = doc.root;
+  let n = root.vals[0] && root.vals[0].vals && root.vals[0].vals[0];
+  const path = [root.keys[0], root.vals[0].keys[0]];
+  if (n && get(n, '$0x45a134ec')) { n = get(n, '$0x45a134ec'); path.push('$0x45a134ec'); }
+  return { node: n, path, sn: SCHEMA.b[h], h };
+}
+function renderBlock(holder, k, opts = {}) {
+  const doc = STORY.docs[k];
+  const draw = () => {
+    holder.innerHTML = '';
+    let br; try { br = blockRoot(doc, k); } catch (e) { holder.textContent = 'cannot show this block: ' + e.message; return; }
+    const paths = new Map();
+    const index = (n, path) => { paths.set(n, path); if (n.t === 'o') n.keys.forEach((kk, j) => index(n.vals[j], path.concat(kk))); else if (n.t === 'a') n.items.forEach((v, j) => index(v, path.concat(j))); };
+    index(doc.root, []);
+    const ctx = { doc, block: br.h, pathOf: n => paths.get(n), rerender: draw };
+    const t = el('div', 'tree'); t.append(renderStruct(ctx, br.node, '$0x' + br.h, null, br.sn, opts.depth || 0)); holder.append(t);
+  };
+  draw(); return draw;
 }
 
 // ------------------------------------------------------------------------------------------------- state
 let FILES = null;            // Map(path -> Uint8Array) of everything loaded (zip entries or folder files)
-let CONTS = [];              // [{dir, path0, path1, c, docs, settings}]
-let SEL = null;
+let CONTS = [];              // [{dir, c, docs | words}]
+let STORY = null;
+const blockIndex = name => STORY.c.jsav.entries.findIndex(e => nameOf(hx(e.hash)) === name);
+const docOf = name => { const k = blockIndex(name); return k < 0 ? null : STORY.docs[k]; };
 
 function containersOf(files) {
   const byDir = new Map();
@@ -172,120 +457,236 @@ function containersOf(files) {
   return [...byDir.values()].filter(x => files.has(`${x.dir}/0`) && files.has(`${x.dir}/1`));
 }
 function load(files) {
-  FILES = files; CONTS = []; SEL = null;
+  FILES = files; CONTS = []; STORY = null;
   const found = containersOf(files);
   if (!found.length) throw new Error('no save containers found (looked for <name>~<16 hex>/vN/0 and /1)');
   for (const f of found) {
     const c = SaveCore.openContainer(files.get(`${f.dir}/0`), files.get(`${f.dir}/1`));
     const rec = { ...f, c };
-    if (c.jsav) rec.docs = c.jsav.entries.map((e, k) => new Doc(e.text, refreshDirty));
+    if (c.jsav) rec.docs = c.jsav.entries.map(e => new Doc(e.text, refreshDirty));
     else if (c.kind === 'settings') rec.docs = [new Doc(new TextDecoder().decode(c.raw), refreshDirty)];
     else rec.words = new Uint32Array(c.raw.buffer.slice(c.raw.byteOffset, c.raw.byteOffset + (c.raw.length & ~3)));
     rec.words0 = rec.words && rec.words.slice();
     CONTS.push(rec);
   }
-  renderConts(); $('app').hidden = false;
-  const story = CONTS.find(r => r.c.kind === 'story'); renderBlocks(story);
+  STORY = CONTS.find(r => r.c.kind === 'story') || null;
+  renderConts(); renderTabs(); $('app').hidden = false;
   status(`Loaded ${CONTS.length} container(s). Nothing has left this page.`, 'ok');
 }
 const isDirty = r => (r.docs && r.docs.some(d => d.dirty)) || (r.words && r.words.some((w, i) => w !== r.words0[i])) || (r.c.newLabel !== undefined && r.c.newLabel !== r.c.label);
 function refreshDirty() {
-  document.querySelectorAll('#blocks div').forEach(el => { const r = CONTS[+el.dataset.c], d = r.docs[+el.dataset.k]; el.classList.toggle('dirty', d.dirty); });
+  document.querySelectorAll('#blocks div[data-k]').forEach(e => e.classList.toggle('dirty', STORY.docs[+e.dataset.k].dirty));
   $('dlmsg').textContent = CONTS.some(isDirty) ? 'unsaved changes' : '';
 }
 function renderConts() {
   const box = $('conts'); box.innerHTML = '';
-  CONTS.forEach((r, ci) => {
-    const d = document.createElement('div'); d.className = 'cont';
+  CONTS.forEach(r => {
+    const d = el('div', 'cont');
     const what = { story: 'story progress (encrypted, signed)', player: 'player profile (binary)', settings: 'game settings (VIctory\'s IMPORT SAVE never carries these)' }[r.c.kind] || r.c.kind;
     d.innerHTML = `<b>${esc(r.name.split('~')[0])}</b> <span class="muted">${esc(what)}, ${r.c.raw.length.toLocaleString()} bytes</span><br>`;
-    const lab = document.createElement('input'); lab.className = 'v'; lab.style.width = '32ch'; lab.value = r.c.label;
+    const lab = el('input', 'v'); lab.style.width = '32ch'; lab.value = r.c.label;
     lab.onchange = () => { r.c.newLabel = lab.value; refreshDirty(); };
-    d.append('Label: ', lab, ' ');
-    if (r.docs) { const b = document.createElement('button'); b.type = 'button'; b.textContent = r.c.kind === 'story' ? 'blocks' : 'edit';
-      b.onclick = () => r.c.kind === 'story' ? renderBlocks(r) : openDoc(ci, 0); d.append(b); }
-    if (r.words) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'edit'; b.onclick = () => renderWords(r); d.append(b); }
+    d.append('Label shown in the load menu: ', lab);
     box.append(d);
   });
 }
-function blockTitle(r, k) {
-  if (!r.c.jsav) return 'settings';
-  const e = r.c.jsav.entries[k], group = k < r.c.jsav.ncode ? 'code' : 'script', h = e.hash.toString(16).padStart(8, '0');
-  return `${group} ${NAMES[h] ? `<b>${esc(NAMES[h])}</b> ` : ''}$0x${h} <span class="muted">${e.text.length.toLocaleString()} B</span>`;
+
+// ------------------------------------------------------------------------------------------------- tabs
+// Every block belongs to exactly one tab; the "All blocks" tab lists them all.
+const GROUPS = [
+  ['Characters', 'Jason, Lucia, relationships, position, physique', ['PlayerCharacter', 'PlayerPed', 'PersChars', 'Factions', 'ScriptTemperament', 'ScriptPartnerSwitcher', 'ScriptCharacterPhysique', 'ScriptPlayerCharacterSchedule', 'ScriptInitialSpawn', 'PlayerAppearance', 'ScriptOutfits', 'ScriptAppearanceDirector']],
+  ['Stats', 'every tracked stat, by name', ['Stats_2']],
+  ['Inventory', 'items, weapons and their counts', ['Inventory_2', 'ScriptItemEffect']],
+  ['Money & business', 'bank ledger, shops, fences, enterprises, robberies', ['ScriptBankLedger', 'ScriptShops', 'ScriptFence', 'ScriptPartnerFencing', 'Enterprises', 'Robbery', 'ScriptHeist']],
+  ['Vehicles', 'garages, owned and tracked vehicles', ['Garages', 'Vehicles', 'ScriptVehicleTracking', 'ScriptVehicleSummoner']],
+  ['Story & missions', 'story flow, objectives, completion, challenges', ['ScriptFlow', 'ScriptFlowTaskLog', 'ScriptGameCompletion', 'ScriptMissionChallenges', 'Challenges', 'ScriptWorldEventSequence', 'WorldEvents_2', 'NonInteractiveEvents', 'OpportunityDataStorage', 'ScriptTutorials', 'ScriptTimeOfDayCheckpoint', 'ScriptCachedTimer', 'SimpleVariables', 'MasterVersion', 'Persistence', 'PersistentDataStore', 'ScriptContentPersistent', 'ScriptPersistentProps', 'ContentPools', 'ContentTags']],
+  ['Collectables & map', 'collectibles, discoveries, stunt jumps, photos, map', ['Collectibles_2', 'PlayerDiscoverables_2', 'Discovery', 'StuntJumps', 'FogOfWar', 'MiniMap', 'Photos', 'ScriptUGCPhotos', 'ScriptVaultAchievementTracking', 'ScriptSportsActivities', 'ScriptArcadeGames', 'ScriptAmbientObjective', 'ScriptAmbientInteraction', 'ScriptEntityInteraction', 'ScriptLaw', 'ScriptChitChat']],
+  ['Unlocks', 'unlocked content flags', ['UnlockInfo_2_0', 'UnlockInfo_2_1', 'UnlockInfo_2_2', 'UnlockInfo_2_3', 'UnlockInfo_FlagNew']],
+  ['Phone & media', 'texts, social media, calls, radio, podcasts', ['ScriptTextMessage', 'ScriptSocialMedia', 'ScriptCellphoneComms', 'ScriptCellphoneSim', 'ScriptCellphoneDynamicMessage', 'ScriptCellphoneGallery', 'ScriptNewsApp', 'ScriptPodcastEpisode', 'ScriptMediaDisplay', 'InGameMedia', 'RadioStations', 'ScriptRadioFlow', 'Audio', 'AIDialogue', 'Camera']],
+];
+let TAB = 0;
+function renderTabs() {
+  const tabs = $('tabs'); tabs.innerHTML = '';
+  const extra = CONTS.filter(r => !r.c.jsav);
+  const all = [...GROUPS.map(g => g[0]), 'All blocks', 'Search', ...extra.map(r => ({ player: 'Player profile', settings: 'Settings' })[r.c.kind] || r.name.split('~')[0])];
+  all.forEach((t, i) => { const b = el('button', i === TAB ? 'sel' : '', esc(t)); b.type = 'button'; b.onclick = () => { TAB = i; renderTabs(); }; tabs.append(b); });
+  const pane = $('pane'); pane.innerHTML = '';
+  if (TAB > GROUPS.length + 1) { const r = extra[TAB - GROUPS.length - 2]; return r.words ? renderWords(pane, r) : renderSettings(pane, r); }
+  if (!STORY) { pane.innerHTML = '<p class="muted">No story save in what was loaded.</p>'; return; }
+  if (TAB < GROUPS.length) renderGroup(pane, GROUPS[TAB]);
+  else if (TAB === GROUPS.length) renderAll(pane);
+  else renderSearch(pane);
 }
-function renderBlocks(r) {
-  const box = $('blocks'); box.innerHTML = '';
-  if (!r) { box.innerHTML = '<div class="muted">no story save loaded</div>'; return; }
-  const ci = CONTS.indexOf(r);
-  r.docs.forEach((d, k) => { const el = document.createElement('div'); el.dataset.c = ci; el.dataset.k = k; el.innerHTML = blockTitle(r, k);
-    el.onclick = () => openDoc(ci, k); box.append(el); });
-  refreshDirty();
+function renderSettings(pane, r) {
+  const doc = r.docs[0];
+  pane.append(el('p', 'note', "Game settings as the game stores them. VIctory's IMPORT SAVE never carries settings: they download as their own zip to copy in by hand."));
+  const holder = el('div', 'tree'); pane.append(holder);
+  const draw = () => { holder.innerHTML = ''; const paths = new Map(); holder.append(renderGeneric({ doc, block: '', pathOf: n => paths.get(n), rerender: draw }, doc.root, 'settings', null, 0)); };
+  draw();
 }
-function openDoc(ci, k, path) {
-  const r = CONTS[ci], doc = r.docs[k]; SEL = [ci, k];
-  document.querySelectorAll('#blocks div').forEach(el => el.classList.toggle('sel', +el.dataset.c === ci && +el.dataset.k === k));
-  const v = $('view'); v.innerHTML = `<p>${blockTitle(r, k)} <button type="button" id="raw">raw JSON</button> <button type="button" id="undo">undo changes</button></p>`;
-  const holder = document.createElement('div'); holder.className = 'tree'; v.append(holder);
-  try { holder.append(renderTree(doc, doc.root, 'root')); } catch (e) { holder.textContent = 'cannot show this block: ' + e.message; }
-  $('undo').onclick = () => { doc.edits.clear(); doc.onchange(); openDoc(ci, k); };
-  $('raw').onclick = () => {
-    v.innerHTML = '<p>Raw JSON of this block. Structural changes are yours to get right: the game reads what it finds. <button type="button" id="apply">apply</button> <button type="button" id="back">back</button> <span id="rawmsg"></span></p>';
-    const ta = document.createElement('textarea'); ta.value = doc.result(); ta.spellcheck = false; v.append(ta);
-    $('back').onclick = () => openDoc(ci, k);
-    $('apply').onclick = () => { try { JSON.parse(ta.value); doc.replace(ta.value); openDoc(ci, k); } catch (e) { $('rawmsg').className = 'bad'; $('rawmsg').textContent = e.message; } };
-  };
-  if (path) { let el = holder.firstChild; for (const step of path) { if (el.tagName !== 'DETAILS') break; el.open = true; el.dispatchEvent(new Event('toggle')); el = [...el.children].slice(1)[step]; if (!el) break; } if (el) el.scrollIntoView({ block: 'center' }); }
-}
-function renderWords(r) {
-  SEL = null; document.querySelectorAll('#blocks div').forEach(el => el.classList.remove('sel'));
-  const v = $('view'); v.innerHTML = `<p><b>${esc(r.name.split('~')[0])}</b>: its payload as 32-bit words (little-endian). Edit in decimal or 0x hex.</p>`;
-  const t = document.createElement('table'); t.className = 'grid';
-  t.innerHTML = '<tr><th>offset</th><th>hex</th><th>value</th><th>as float</th></tr>';
+function renderWords(pane, r) {
+  pane.append(el('p', 'note', 'The player profile: its payload as 32-bit words (little-endian). Edit in decimal or 0x hex.'));
+  const t = el('table', 'grid'); t.innerHTML = '<tr><th>offset</th><th>hex</th><th>value</th><th>as float</th></tr>';
   const f = new Float32Array(1), fu = new Uint32Array(f.buffer);
   r.words.forEach((w, i) => {
     if (w === 0 && r.words0[i] === 0 && i > 0 && r.words[i - 1] === 0 && r.words0[i - 1] === 0) return;
-    const tr = document.createElement('tr'); fu[0] = w;
+    const tr = el('tr'); fu[0] = w;
     tr.innerHTML = `<td>+0x${(i * 4).toString(16)}</td><td>${w.toString(16).padStart(8, '0')}</td><td></td><td class="muted">${Number.isFinite(f[0]) && Math.abs(f[0]) > 1e-6 && Math.abs(f[0]) < 1e9 ? +f[0].toPrecision(7) : ''}</td>`;
-    const inp = document.createElement('input'); inp.className = 'v'; inp.value = w; if (w !== r.words0[i]) inp.classList.add('changed');
-    inp.onchange = () => { const x = Number(inp.value.trim()); if (!Number.isInteger(x) || x < 0 || x > 0xffffffff) { inp.style.outline = '2px solid var(--bad)'; return; }
-      inp.style.outline = ''; r.words[i] = x; renderWords(r); refreshDirty(); };
+    const inp = el('input', 'v'); inp.value = w; if (w !== r.words0[i]) inp.classList.add('changed');
+    inp.onchange = () => { const x = Number(inp.value.trim()); if (!Number.isInteger(x) || x < 0 || x > 0xffffffff) { inp.classList.add('badv'); return; }
+      r.words[i] = x; renderTabs(); refreshDirty(); };
     tr.children[2].append(inp); t.append(tr);
   });
-  v.append(t, Object.assign(document.createElement('p'), { className: 'muted', textContent: 'Runs of zero words are folded; the first of each run is shown.' }));
+  pane.append(t, el('p', 'muted', 'Runs of zero words are folded; the first of each run is shown.'));
+}
+function renderGroup(pane, [title, about, names]) {
+  pane.append(el('p', 'muted', esc(about)));
+  const special = { Stats: renderStats, Inventory: renderInventory, Characters: renderCharacters, 'Money & business': renderMoney };
+  if (special[title]) special[title](pane);
+  for (const n of names) {
+    const k = blockIndex(n); if (k < 0) continue;
+    const p = el('div', 'panel'); const h = el('h3', '', `${keyHtml(hx(STORY.c.jsav.entries[k].hash))} <span class="muted">${STORY.docs[k].text.length.toLocaleString()} B</span> `);
+    const raw = el('button', 's', 'raw JSON'); raw.type = 'button'; raw.onclick = () => rawEditor(p, k);
+    const undo = el('button', 's', 'undo changes'); undo.type = 'button'; undo.onclick = () => { STORY.docs[k].reset(); renderTabs(); };
+    h.append(raw, ' ', undo); p.append(h);
+    const holder = el('div'); p.append(holder);
+    if (NOTES[hx(STORY.c.jsav.entries[k].hash)]) p.insertBefore(el('p', 'note', esc(NOTES[hx(STORY.c.jsav.entries[k].hash)])), holder);
+    const big = STORY.docs[k].text.length > 60000 && title !== 'All blocks';
+    if (big) { const b = el('button', '', 'show this block (large)'); b.type = 'button'; b.onclick = () => { holder.innerHTML = ''; renderBlock(holder, k, { depth: 1 }); }; holder.append(b); }
+    else renderBlock(holder, k);
+    pane.append(p);
+  }
+}
+function rawEditor(p, k) {
+  const doc = STORY.docs[k];
+  p.innerHTML = '<p>Raw JSON of this block. Structural changes are yours to get right: the game reads what it finds. <button type="button" class="apply">apply</button> <button type="button" class="back">back</button> <span class="rawmsg"></span></p>';
+  const ta = el('textarea'); ta.value = doc.result(); ta.spellcheck = false; p.append(ta);
+  p.querySelector('.back').onclick = () => renderTabs();
+  p.querySelector('.apply').onclick = () => { try { JSON.parse(ta.value); doc.replace(ta.value); renderTabs(); } catch (e) { const m = p.querySelector('.rawmsg'); m.className = 'bad'; m.textContent = e.message; } };
+}
+function renderAll(pane) {
+  const row = el('div', 'row'), list = el('div'); list.id = 'blocks'; const view = el('div'); view.id = 'view';
+  row.append(list, view); pane.append(row);
+  STORY.c.jsav.entries.forEach((e, k) => {
+    const d = el('div', '', `${k < STORY.c.jsav.ncode ? 'code' : 'script'} ${keyHtml(hx(e.hash))} <span class="muted">${STORY.docs[k].text.length.toLocaleString()} B</span>`);
+    d.dataset.k = k; d.onclick = () => { list.querySelectorAll('div').forEach(x => x.classList.toggle('sel', x === d)); view.innerHTML = ''; renderGroup(view, ['All blocks', '', [nameOf(hx(e.hash)) || '']]); if (!nameOf(hx(e.hash))) renderBlock(view, k); };
+    list.append(d);
+  });
+  refreshDirty();
+}
+
+// ------------------------------------------------------------------------------------------------- special panels
+// Stats_2: each stat is (metric, subject, scope) indexes into three name tables, with one value array per type.
+function renderStats(pane) {
+  const k = blockIndex('Stats_2'); if (k < 0) return;
+  const doc = STORY.docs[k], p = el('div', 'panel'); pane.append(p);
+  const draw = () => {
+    p.innerHTML = '<h3>Stats</h3>';
+    const br = blockRoot(doc, k), root = br.node;
+    const tbl = key => { const n = get(get(root, key), '$data'); return n ? n.items.map(x => Number(doc.literal(x)) >>> 0) : []; };
+    const A = tbl('$0x50983a95'), B = tbl('$0x592f1d24'), C = tbl('$0xe93457ea');
+    const nm = h => nameOf(hx(h)) || '#' + hx(h);
+    const rows = [];
+    root.keys.forEach((key, j) => {
+      const sec = root.vals[j]; if (sec.t !== 'o' || !get(sec, '$0x92f37a48')) return;
+      const ia = get(get(sec, '$0x92f37a48'), '$data'), ib = get(get(sec, '$0x4d20ff5b'), '$data'), is = get(get(sec, '$0x46be9d78'), '$data');
+      let vals = get(sec, '$0x450ce2f0'); vals = vals && vals.t === 'o' ? get(vals, '$data') : vals;
+      if (!ia || !vals) return;
+      const kind = nameOf(key.slice(3)) || key;
+      ia.items.forEach((x, i) => rows.push({ kind, name: `${nm(A[+doc.literal(x)])}.${nm(B[+doc.literal(ib.items[i])])}`, scope: nm(C[+doc.literal(is.items[i])]), n: vals.items[i] }));
+    });
+    const bar = el('div', 'pager'); const q = el('input', 'v wide'); q.placeholder = 'filter: money, kills, jason…';
+    const nz = el('input'); nz.type = 'checkbox'; const info = el('span', 'muted');
+    bar.append(q, el('label', '', ''), nz, ' non-zero only ', info); p.append(bar);
+    p.append(el('p', 'note', 'Each stat is metric.subject at a scope. Names come from the save\'s own name tables; # marks names not recovered yet.'));
+    const t = el('table', 'grid'); p.append(t);
+    const show = () => {
+      const f = q.value.trim().toLowerCase();
+      const hit = rows.filter(r => (!f || (r.kind + ' ' + r.name + ' ' + r.scope).toLowerCase().includes(f)) && (!nz.checked || !/^(0(\.0+)?|false|"0x0+")$/.test(doc.literal(r.n))));
+      info.textContent = `${hit.length} of ${rows.length}` + (hit.length > 400 ? ' (first 400 shown)' : '');
+      t.innerHTML = '<tr><th>type</th><th>stat</th><th>scope</th><th>value</th></tr>';
+      for (const r of hit.slice(0, 400)) { const tr = el('tr', '', `<td>${esc(r.kind)}</td><td>${esc(r.name)}</td><td>${esc(r.scope)}</td><td></td>`);
+        tr.lastChild.append(r.n.t === 'b' ? boolInput(doc, r.n) : r.n.t === 's' ? inputFor(doc, r.n, null, null, { hash: 7 }) : inputFor(doc, r.n, r.kind === 'FloatData' ? [0, T.F32, 0] : [0, T.I64, 0])); t.append(tr); }
+    };
+    q.oninput = show; nz.onchange = show; show();
+  };
+  draw();
+}
+// Inventory_2: per inventory, parallel lists of item guids, slots, item hashes, categories and quantities.
+function renderInventory(pane) {
+  const k = blockIndex('Inventory_2'); if (k < 0) return;
+  const doc = STORY.docs[k], p = el('div', 'panel'); pane.append(p);
+  p.innerHTML = '<h3>Items</h3><p class="note">Each inventory holds parallel lists; one row per item. Change Quantity to give more of an item.</p>';
+  const br = blockRoot(doc, k), invs = get(br.node, '$0x789bdd41');
+  if (!invs) return;
+  invs.items.forEach(inv => {
+    const id = get(inv, '$0x3e226822'), idv = Number(BigInt(doc.literal(id)) & 0xffffffffn);
+    const box = el('details'); box.innerHTML = `<summary>inventory ${hx(idv)} ${esc(nameOf(hx(idv)) || '')}</summary>`;
+    inv.keys.forEach((sk, j) => {
+      const sec = inv.vals[j]; if (sec.t !== 'o' || !get(sec, '$0xb4bfeab1')) return;
+      const col = h => { const n = get(get(sec, h), '$data'); return n ? n.items : []; };
+      const g = col('$0xb4bfeab1'), slot = col('$0xc5730137'), item = col('$0xbe8e255c'), cat = col('$0x12ae4287'), qty = col('$0xe3fead7a');
+      if (!g.length) return;
+      const t = el('table', 'grid'); t.innerHTML = `<tr><th colspan="4">${keyName(sk)} (${g.length})</th></tr><tr><th>item</th><th>slot</th><th>category</th><th>quantity</th></tr>`;
+      g.forEach((_, i) => { const ih = Number(doc.literal(item[i])) >>> 0, ch = cat[i] ? Number(doc.literal(cat[i])) >>> 0 : 0;
+        const tr = el('tr', '', `<td>${esc(nameOf(hx(ih)) || '#' + hx(ih))}</td><td>${slot[i] ? esc(doc.literal(slot[i])) : ''}</td><td>${esc(nameOf(hx(ch)) || '#' + hx(ch))}</td><td></td>`);
+        if (qty[i]) tr.lastChild.append(inputFor(doc, qty[i], [0, T.I64, 0])); t.append(tr); });
+      box.append(t);
+    });
+    p.append(box);
+  });
+  if (invs.items.length) p.querySelector('details').open = true;
+}
+function renderCharacters(pane) {
+  const k = blockIndex('PlayerCharacter'); if (k < 0) return;
+  const doc = STORY.docs[k], p = el('div', 'panel'); pane.append(p);
+  p.innerHTML = '<h3>Jason and Lucia</h3><p class="note">The relationship values the game keeps for the two leads. The full blocks are below.</p>';
+  const br = blockRoot(doc, k), t = el('table', 'grid');
+  for (const h of ['ab1347a3', '4dd72bd6', '3ad16e12', '41319109', 'e32a3fbf', '650b110b', 'a166f47a', '5a51aa09']) {
+    const n = get(br.node, '$0x' + h); if (!n) continue; const m = memberOf(br.sn, '$0x' + h);
+    const tr = el('tr', '', `<td>${keyHtml(h)}</td><td class="note">${esc(noteFor(br.h, h))}</td><td></td>`);
+    tr.lastChild.append(n.t === 'b' ? boolInput(doc, n) : inputFor(doc, n, m)); t.append(tr);
+  }
+  p.append(t);
+}
+function renderMoney(pane) {
+  const p = el('div', 'panel'); pane.append(p);
+  p.innerHTML = '<h3>Money</h3><p class="note">' + esc(NOTES.money || 'Where the cash total lives is being mapped; the bank ledger, stats and enterprises below are all editable.') + '</p>';
 }
 
 // ------------------------------------------------------------------------------------------------- search
+function renderSearch(pane) {
+  pane.innerHTML = '<p><input id="q" class="v wide" placeholder="a value, a 0x hash, or a field name"> <span id="qn" class="muted"></span></p><div id="results"></div>';
+  let timer = 0;
+  $('q').oninput = () => { clearTimeout(timer); timer = setTimeout(() => {
+    const res = search($('q').value), box = $('results'); box.innerHTML = '';
+    $('qn').textContent = $('q').value.trim().length < 2 ? '' : `${res.length}${res.length >= 300 ? '+' : ''} match(es)`;
+    for (const m of res) {
+      const row = el('div'); const doc = m.r.docs[m.k];
+      const where = m.r.c.jsav ? keyHtml(hx(m.r.c.jsav.entries[m.k].hash)) : esc(m.r.name.split('~')[0]);
+      row.innerHTML = `<span>${where}</span><span class="k">${m.keys.slice(-3).map(x => typeof x === 'number' ? `[${x}]` : keyName(x)).join(' › ')}</span>`;
+      if (m.n.t === 'b') row.append(boolInput(doc, m.n)); else if (m.n.t !== 'z') row.append(inputFor(doc, m.n, null));
+      box.append(row);
+    }
+  }, 250); };
+}
 function search(q) {
   const out = []; q = q.trim().toLowerCase(); if (q.length < 2) return out;
   const hq = /^[0-9a-f]{8}$/.test(q.replace(/^\$?0x/, '')) ? q.replace(/^\$?0x/, '') : null;
-  CONTS.forEach((r, ci) => (r.docs || []).forEach((doc, k) => {
-    if (!doc.text.toLowerCase().includes(hq || q) && !Object.values(NAMES).some(n => n.toLowerCase().includes(q))) return;
-    const walk = (n, path, keys) => {
+  CONTS.forEach(r => (r.docs || []).forEach((doc, k) => {
+    const walk = (n, keys) => {
       if (out.length >= 300) return;
-      if (n.t === 'o') n.keys.forEach((key, j) => walk(n.vals[j], path.concat(j), keys.concat(key)));
-      else if (n.t === 'a') n.items.forEach((v, j) => walk(v, path.concat(j), keys.concat(String(j))));
+      if (n.t === 'o') n.keys.forEach((key, j) => walk(n.vals[j], keys.concat(key)));
+      else if (n.t === 'a') n.items.forEach((v, j) => walk(v, keys.concat(j)));
       else {
-        const lit = doc.literal(n).toLowerCase(), names = keys.map(x => { const m = /^\$0x([0-9a-f]{8})$/.exec(x); return (m && NAMES[m[1]] || x).toLowerCase(); });
-        if (lit.includes(q) || keys.some(x => x.toLowerCase().includes(hq || q)) || names.some(x => x.includes(q))) out.push({ ci, k, doc, n, path, keys });
+        const lit = doc.literal(n).toLowerCase(), names = keys.map(x => { const m = typeof x === 'string' && /^\$0x([0-9a-f]{8})$/.exec(x); return ((m && nameOf(m[1])) || String(x)).toLowerCase(); });
+        if (lit.includes(hq || q) || keys.some(x => String(x).toLowerCase().includes(hq || q)) || names.some(x => x.includes(q)) || (hashName(lit) || '').toLowerCase().includes(q)) out.push({ r, k, n, keys });
       }
     };
-    try { walk(doc.root, [], []); } catch (e) {}
+    try { walk(doc.root, []); } catch (e) {}
   }));
   return out;
 }
-let qTimer = 0;
-$('q').oninput = () => { clearTimeout(qTimer); qTimer = setTimeout(() => {
-  const res = search($('q').value), box = $('results'); box.innerHTML = '';
-  $('qn').textContent = $('q').value.trim().length < 2 ? '' : `${res.length}${res.length >= 300 ? '+' : ''} match(es)`;
-  for (const m of res) {
-    const row = document.createElement('div'), r = CONTS[m.ci];
-    const where = r.c.jsav ? blockTitle(r, m.k) : esc(r.name.split('~')[0]);
-    row.innerHTML = `<span>${where}</span><span class="k">${m.keys.slice(-3).map(keyName).join(' › ')}</span>`;
-    if (m.n.t !== 'z') row.append(m.n.t === 'b' ? (() => { const s = document.createElement('select'); s.innerHTML = '<option>true</option><option>false</option>'; s.value = m.doc.literal(m.n); s.onchange = () => m.doc.set(m.n, s.value); return s; })() : leafInput(m.doc, m.n));
-    const go = document.createElement('button'); go.type = 'button'; go.textContent = 'show'; go.onclick = () => openDoc(m.ci, m.k, m.path); row.append(go);
-    box.append(row);
-  }
-}, 250); };
 
 // ------------------------------------------------------------------------------------------------- load / save
 async function fromZip(file) { load(await SaveCore.readZip(new Uint8Array(await file.arrayBuffer()))); LOADED = file.name.replace(/\.zip$/i, ''); }
@@ -295,7 +696,7 @@ async function fromFolder(list) {
   load(files); LOADED = 'save';
 }
 let LOADED = 'save';
-const guard = f => async (...a) => { try { status('Reading…'); await f(...a); } catch (e) { status('Could not open that: ' + e.message, 'bad'); console.error(e); } };
+const guard = f => async (...a) => { try { status('Reading…'); await f(...a); } catch (e) { status('Could not do that: ' + e.message, 'bad'); console.error(e); } };
 $('zipIn').onchange = guard(() => fromZip($('zipIn').files[0]));
 $('dirIn').onchange = guard(() => fromFolder($('dirIn').files));
 const drop = $('drop');
@@ -313,14 +714,12 @@ drop.ondrop = guard(async e => {
   await Promise.all(items.map(walk)); await fromFolder(files);
 });
 const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
-$('dl').onclick = guard(async () => {
+// Rebuilds every changed container, reads each back, and offers the import zip.
+async function buildOutputs() {
   const changed = CONTS.filter(isDirty);
-  if (!changed.length) { status('Nothing changed yet.'); return; }
-  status('Rebuilding: compressing, encrypting and signing the story save takes a few seconds…');
-  await new Promise(ok => setTimeout(ok, 30));
   const out = new Map(FILES), settingsOnly = new Map();
   for (const r of changed) {
-    if (r.docs && r.c.jsav) r.docs.forEach((d, k) => { r.c.jsav.entries[k].text = d.result(); });
+    if (r.docs && r.c.jsav) r.docs.forEach((d, k) => { const t = d.result(); JSON.parse(t); r.c.jsav.entries[k].text = t; });
     if (r.docs && !r.c.jsav) r.c.raw = new TextEncoder().encode(r.docs[0].result());
     if (r.words) { const raw = r.c.raw.slice(); new Uint8Array(raw.buffer).set(new Uint8Array(r.words.buffer)); r.c.raw = raw; }
     const { b0, b1 } = SaveCore.buildContainer(r.c);
@@ -331,6 +730,13 @@ $('dl').onclick = guard(async () => {
     target.set(`${r.dir}/0`, b0); target.set(`${r.dir}/1`, b1);
     if (target === settingsOnly) settingsOnly.set(`${r.dir}/manifest`, FILES.get(`${r.dir}/manifest`));
   }
+  return { changed, out, settingsOnly };
+}
+$('dl').onclick = guard(async () => {
+  if (!CONTS.some(isDirty)) { status('Nothing changed yet.'); return; }
+  status('Rebuilding: compressing, encrypting and signing the story save takes a few seconds…');
+  await new Promise(ok => setTimeout(ok, 30));
+  const { changed, out, settingsOnly } = await buildOutputs();
   const name = `${LOADED} edited ${stamp()}.zip`;
   const save = (blob, n) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); };
   if (changed.some(r => r.c.kind !== 'settings')) save(SaveCore.writeZip(out), name);

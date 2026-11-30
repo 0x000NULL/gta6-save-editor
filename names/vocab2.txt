@@ -1,0 +1,36 @@
+is has can should was did needs num no use used using allow allowed block blocked show shown hide request requested pending queued trigger triggered
+impound impounded garage parking parked spot spots space spaces bay bays tow towed insured personal personalvehicle stolen
+jason lucia brian cal boobie raul dre real sam heron bae
+mission missions strand strands flow flowflags flowflag bitset bitsets bitfield bits int ints float floats bool bools vector vectors string strings hash hashes enum
+saved save saves autosave quicksave last lastsaved lastsave restore restored
+outfits outfit wardrobe component drawable variation hairstyle makeup beard facial overlay overlays blend
+weapon weapons ammo tint camo liveries attachments ammotype magazine scope suppressor grip
+contact contacts friend friendship hangout hangouts call calls text texts dialog dialogue conversation conversations
+cash wallet stash heist heists score loot take cut split
+stats stat counter counters tracked tracker achievement achievements
+collect collectables collectibles collection collections pickup pickups package packages card cards relic relics stunt jump jumps
+shop shops store mod modshop clothes clothing barber tattoo gun ammunation dealer dealership
+time clock hour minute weather season
+radio station stations song songs music
+map blip blips fog explored reveal revealed discovered
+taxi bus train
+door doors lock locked unlocked open opened closed
+ped peds npc npcs member members gang
+property properties business businesses income
+trophy unlock unlocks content dlc entitlement entitlements gift gifts
+uuid guid guidname
+rewards reward
+player playerped playerjason playerlucia
+character characters current active selected switch swap swapped
+health armour armor stamina special ability energy
+wanted level star stars heat bounty
+skill skills
+cooldown cooldowns
+date year month week dayofweek
+sent received unread read seen
+tutorial tutorials help helptext
+location locations spawn spawns
+loadout loadouts
+transaction transactions purchase purchases purchased
+rank ranks xp experience
+mood

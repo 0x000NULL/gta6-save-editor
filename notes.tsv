@@ -1,0 +1,51 @@
+# key<TAB>note. key = block hash, member hash, or block/member. Read by mkeditor.py into the page.
+# "(guess)" marks a reading from values and context, not from the game's names.
+22a87829	Jason and Lucia: attribute sets and the relationship values between them.
+22a87829/ab1347a3	relationship score (36 in the prologue)
+22a87829/4dd72bd6	relationship towards Jason
+22a87829/3ad16e12	relationship towards Lucia
+22a87829/650b110b	relationship level (tier)
+22a87829/a166f47a	relationship changes switched off
+22a87829/5a51aa09	relationship locked at its level
+22a87829/dad204f6	one attribute set per character; Name is the character (jason, lucia)
+e528fe31	The player when the save loads: model, position and state.
+e528fe31/0c928991	where the player stands when the save loads
+e528fe31/4802abf7	100.0 in the prologue: health (guess)
+e528fe31/0834e1d0	130.0 in the prologue: heading in degrees (guess)
+e528fe31/4e97df33	player model hash (guess)
+765fb4e3	Clock and calendar, plus player flags.
+765fb4e3/c8893d05	in-game month (guess; 11 in the prologue)
+765fb4e3/fb8c5018	in-game day of month (guess; 28)
+765fb4e3/dbcb068b	in-game hour (guess; 20)
+765fb4e3/bb64a995	in-game minute (guess; 6)
+765fb4e3/9ebbbabf	in-game year (guess; 2019 in the prologue)
+d3f59a5e	Inventories: one per owner, each a set of parallel item lists (guid, slot, item hash, category, quantity).
+0635cbd9	Every tracked stat. A stat is metric.subject at a scope; the three name tables are in this block.
+6296c122	Bank account ledger: transactions with Delta and the running Balance after each.
+6296c122/92a8e532	ledger entries (account 1)
+6296c122/1e1e8a08	ledger entries (account 2)
+6296c122/f4a14422	ledger entries (account 3)
+dee848ca	Businesses: per business Status, robbed and cooldown times, tasks and their progress.
+3a4cbf5d	Robbery history, per-location records and what the player knows.
+72194fcc	Garages and the vehicles parked in them (position, livery, mod bytes).
+7e56d644	Owned vehicles, each stored as a binary blob (id, version, crc, bytes). Edit with care: the crc covers the bytes.
+39f9d084	Personal vehicles the scripts track: impound state, model, last position, mods and owner.
+4bd07eca	Vehicle summoning state.
+e4fcc5fa	Collectibles picked up: one entry per item (hash, key, stateFlags).
+dbf71c51	Discoverables per character: name hashes with flags.
+940e954d	Discovered places and things.
+00894282	Stunt jumps.
+6ac593ca	Revealed map regions (fog of war): region hash and type.
+d9851844	Story flow: the flow version, strands with activation counts, triggered results.
+bb410330	Objective log: objectives shown and whether each is complete.
+5299e475	Completion entries: one per finished piece of content, with its completion type.
+e83610aa	Mission challenges: status and the challenges completed.
+3000010d	Challenges: tracked challenge progress, per challenge type.
+6df5d2cf	Unlocks (part 1): content hashes and one flag byte each.
+7f587594	Unlocks (part 2): content hashes and one flag byte each.
+fdc1a7e8	Faction standing.
+930cf081	Temperament values.
+46f14889	Character physique (body stats and training history).
+9653b39d	Appearance: saved outfits and looks per character.
+d78473bf	Text messages.
+557e6aef	Social media posts and state.

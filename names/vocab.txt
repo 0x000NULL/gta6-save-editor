@@ -1,0 +1,22 @@
+id hash name type value data key index count num total max min amount level rank state status flag flags mask bits time timer date day days hour hours minute minutes second seconds stamp timestamp last first next prev current start end begin finish duration delay cooldown interval
+money cash bank wallet balance dollars cost price spent earned earn income debt loan payment pay paid reward bonus wage salary profit loss bet bets
+player players character characters ped peds char protagonist jason lucia boss gang crew partner friend friends contact contacts relationship relationships respect trust loyalty affection mood bond like likes dislike
+vehicle vehicles car cars bike bikes boat boats plane planes heli helicopter garage garages model models colour color colours colors primary secondary pearl wheel wheels tyre tyres tire mod mods livery plate plates license number dirt damage health engine body armour armor fuel owned owner owners stored impound insurance destroyed spawn spawned
+weapon weapons ammo ammunition clip clips component components tint attachment attachments loadout equipped unlocked purchased bought
+mission missions story progress progression chapter chapters stage stages step steps objective objectives checkpoint checkpoints completed complete completion passed failed fail attempt attempts retry replay replays medal medals gold silver bronze score scores best record records stat stats statistic statistics achievement achievements trophy trophies challenge challenges
+collectable collectables collectible collectibles collection collected found discover discovered pickup pickups item items inventory slot slots stack quantity
+property properties business businesses safehouse safehouses house home apartment purchase owned
+location locations position pos coord coords coords x y z heading rotation rot dir direction area zone zones region regions district map blip blips waypoint marker markers gps
+outfit outfits clothes clothing wardrobe hair tattoo tattoos accessory accessories hat glasses mask shoes top tops legs torso feet prop props drawable texture palette
+skill skills stamina strength shooting driving flying stealth lung capacity
+wanted police cop cops crime crimes heat
+phone contacts message messages text texts email emails call calls app apps notification notifications social
+activity activities minigame minigames race races hunt hunting fishing fish golf tennis darts bowling
+shop shops store stores stock unlocks unlock lock locked available visible hidden active enabled disabled seen viewed read new
+time weather clock world global globals general settings options setting config version save saved load loaded data block blocks struct array list map table entry entries element elements
+help hud tutorial tutorials hint hints tip tips
+stat event events history log tracker tracking
+door doors gate gates building buildings interior interiors
+animal animals horse dog pet pets
+food drink hunger eat eating
+upgrade upgrades level levels tier
