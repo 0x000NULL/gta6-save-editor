@@ -666,9 +666,44 @@ function addLedgerEntry(doc, k, h, amount) {
     const at = arr.e - 1; return text.slice(0, at) + (arr.items.length ? ',' : '') + entry + text.slice(at);
   });
 }
+// Cash is an inventory item: item 0x7c407083 in category 0xf8248dc6. The wallet is in inventory c0000003, the
+// bank in c0000002 (matched to the HUD's $407 and $2,480). Stats_2 keeps a copy of each (int64 #6cd9e9f2 and
+// #b2b08393 at a character scope), which lags behind; the editor sets both.
+const CASH = { item: 0x7c407083, cat: 0xf8248dc6, where: { c0000003: ['wallet', 0x6cd9e9f2], c0000002: ['bank', 0xb2b08393] } };
+function cashEntries() {
+  const k = blockIndex('Inventory_2'); if (k < 0) return [];
+  const doc = STORY.docs[k], invs = get(blockRoot(doc, k).node, '$0x789bdd41'), out = [];
+  if (!invs) return out;
+  for (const inv of invs.items) {
+    const id = hx(Number(BigInt(doc.literal(get(inv, '$0x3e226822'))) & 0xffffffffn));
+    inv.keys.forEach((sk, j) => {
+      const sec = inv.vals[j]; if (sec.t !== 'o') return;
+      const col = h => { const n = get(get(sec, h), '$data'); return n ? n.items : []; };
+      const item = col('$0xbe8e255c'), cat = col('$0x12ae4287'), qty = col('$0xe3fead7a');
+      item.forEach((n, i) => { if ((Number(doc.literal(n)) >>> 0) === CASH.item && cat[i] && (Number(doc.literal(cat[i])) >>> 0) === CASH.cat && qty[i])
+        out.push({ doc, inv: id, n: qty[i], label: (CASH.where[id] || [`inventory ${id}`])[0], stat: (CASH.where[id] || [])[1] }); });
+    });
+  }
+  return out;
+}
+function setCash(e, v) {
+  const old = e.doc.literal(e.n), lit = numLiteral([0, T.I64, 0], v);
+  e.doc.set(e.n, lit);
+  const sk = blockIndex('Stats_2');
+  if (e.stat && sk >= 0) for (const r of statRows(STORY.docs[sk], sk)) if (r.a === e.stat && STORY.docs[sk].literal(r.n) === old) STORY.docs[sk].set(r.n, lit);
+}
 function renderMoney(pane) {
   const p = el('div', 'panel'); pane.append(p);
-  p.innerHTML = "<h3>Money</h3><p class=\"note\">Not yet confirmed against a save with cash in it: the bank ledger keeps a running Balance per account (the last entry's Balance is the account's total), and the stats below count money earned and spent.</p>";
+  p.innerHTML = '<h3>Cash</h3><p class="note">The amounts the HUD shows: wallet and bank are one inventory item each. Changing one also updates the stat the game keeps alongside it.</p>';
+  const cash = cashEntries();
+  if (!cash.length) p.append(el('p', 'muted', 'No cash items in this save yet (they appear once the story gives you money).'));
+  for (const e of cash) {
+    const row = el('div', 'leaf', `<span class="k"><b>${esc(e.label)}</b></span> <span class="note">$</span>`);
+    const inp = el('input', 'v'); inp.value = e.doc.literal(e.n);
+    inp.onchange = () => { try { setCash(e, inp.value.replace(/[$,\s]/g, '')); inp.value = e.doc.literal(e.n); inp.classList.add('changed'); inp.classList.remove('badv'); } catch (er) { inp.classList.add('badv'); inp.title = er.message; } };
+    row.append(inp); p.append(row);
+  }
+  p.append(el('h3', '', 'Bank ledger'), el('p', 'note', "Transaction history: each entry has a Delta and the running Balance after it. It does not set the HUD's amounts; the cash items above do."));
   const k = blockIndex('ScriptBankLedger');
   if (k >= 0) {
     const doc = STORY.docs[k], br = blockRoot(doc, k), t = el('table', 'grid');

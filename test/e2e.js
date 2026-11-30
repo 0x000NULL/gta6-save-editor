@@ -66,6 +66,11 @@ for (const d of fs.readdirSync(root)) for (const v of fs.readdirSync(path.join(r
       const by = Uint8Array.from(get(get(it, '$0x08ccb621'), '$data').items.map(n => +d.literal(n))), c = vehChunks(by)[7];
       return [was, String.fromCharCode(...by.slice(c.data, c.data + 8)).replace(/\0+$/, '')]; })()`);
     ok(plate === 'no vehicles' || plate[1] === 'VICE001', 'plate edit writes the blob: ' + plate);
+    const cash = await b.evaluate(`(() => { const c = cashEntries(); if (!c.length) return 'no cash';
+      const w = c.find(e => e.label === 'wallet'); if (!w) return 'no wallet'; const old = w.doc.literal(w.n); setCash(w, String(BigInt(old) + 10000n));
+      const sk = blockIndex('Stats_2'), st = statRows(STORY.docs[sk], sk).filter(r => r.a === 0x6cd9e9f2).map(r => STORY.docs[sk].literal(r.n));
+      return [old, w.doc.literal(w.n), st.join('/')]; })()`);
+    ok(cash === 'no cash' || (BigInt(cash[1]) === BigInt(cash[0]) + 10000n && (cash[2].split('/').includes(cash[1]) || !cash[2].split('/').includes(cash[0]))), 'wallet edit sets the item and its stat: ' + cash);
     // settings and player profile tabs render and take an edit
     const other = await b.evaluate(`(() => { const r = [];
       const st = CONTS.find(c => c.c.kind === 'settings'), pl = CONTS.find(c => c.c.kind === 'player');
