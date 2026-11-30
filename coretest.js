@@ -1,0 +1,19 @@
+// node coretest.js <saves root>: round-trips every container; story re-encode is checked by decoding it again,
+// player/settings must rebuild byte-identical. Writes the re-encoded story to out-story-{0,1} for native checks.
+global.WBSIGN = require('./wbsign.js');
+const fs = require('fs'), path = require('path'), C = require('./savecore.js');
+const root = process.argv[2];
+const eq = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+for (const dir of fs.readdirSync(root)) {
+  const vdir = path.join(root, dir, fs.readdirSync(path.join(root, dir)).filter(v => /^v\d+$/.test(v)).sort((a, b) => b.slice(1) - a.slice(1))[0]);
+  const b0 = new Uint8Array(fs.readFileSync(path.join(vdir, '0'))), b1 = new Uint8Array(fs.readFileSync(path.join(vdir, '1')));
+  const c = C.openContainer(b0, b1);
+  console.log(dir.split('~')[0], c.kind, JSON.stringify(c.label), c.slot, 'raw', c.raw.length, c.jsav ? `${c.jsav.entries.length} blocks` : '');
+  if (c.jsav) console.log('  JSAV rebuild identical:', eq(C.buildJsav(c.jsav), c.raw));
+  const t0 = Date.now(), out = C.buildContainer(c);
+  if (c.kind === 'story') {
+    const again = C.openContainer(out.b0, out.b1);
+    console.log('  re-encoded story decodes to the same document:', eq(again.raw, c.raw), `(${out.b0.length} bytes, ${Date.now() - t0} ms)`);
+    fs.writeFileSync('out-story-0', out.b0); fs.writeFileSync('out-story-1', out.b1);
+  } else console.log('  rebuild byte-identical:', eq(out.b0, b0) && eq(out.b1, b1));
+}

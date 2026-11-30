@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GTA VI save editor (VIctory)</title>
+<meta name="description" content="Edit the game saves VIctory writes, in your browser. Nothing is uploaded.">
+<style>
+:root{--fg:#111;--muted:#6b6b6b;--line:#ddd;--bg:#fff;--hi:#fff3bf;--ok:#0a7a2f;--bad:#b91c1c;--edit:#e8f0fe}
+@media (prefers-color-scheme:dark){:root{--fg:#e6e6e6;--muted:#9a9a9a;--line:#333;--bg:#121212;--hi:#4a3f00;--ok:#4ade80;--bad:#f87171;--edit:#1e2a44}}
+body{font-family:system-ui,sans-serif;color:var(--fg);background:var(--bg);margin:16px auto;max-width:1100px;padding:0 16px;line-height:1.45}
+h1{font-size:1.5em;margin:.2em 0}h2{font-size:1.15em;margin:1.2em 0 .4em}
+code,.mono,input.v,textarea{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:13px}
+.muted{color:var(--muted)}.ok{color:var(--ok)}.bad{color:var(--bad)}
+#drop{border:2px dashed var(--line);padding:18px;border-radius:6px;text-align:center}
+#drop.over{border-color:var(--ok)}
+button{font:inherit;padding:4px 10px;cursor:pointer}
+.row{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+#blocks{flex:0 0 300px;max-height:70vh;overflow:auto;border:1px solid var(--line);border-radius:4px}
+#blocks div{padding:3px 8px;cursor:pointer;border-bottom:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
+#blocks div.sel{background:var(--edit)}#blocks div.dirty::after{content:" ✎";color:var(--ok)}
+#view{flex:1 1 400px;min-width:0}
+.tree{font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.tree details{margin-left:14px}.tree summary{cursor:pointer}
+.leaf{margin-left:28px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.k{color:var(--muted)}.k b{color:var(--fg);font-weight:600}
+input.v{width:16ch;padding:1px 4px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+input.v.changed{background:var(--edit)}
+textarea{width:100%;height:55vh;box-sizing:border-box;background:var(--bg);color:var(--fg)}
+table.grid{border-collapse:collapse;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+table.grid td{border:1px solid var(--line);padding:1px 4px}
+#results div{font-size:13px;padding:2px 0;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#status{white-space:pre-wrap}
+.cont{border:1px solid var(--line);border-radius:4px;padding:8px 12px;margin:8px 0}
+@media (max-width:700px){#blocks{flex-basis:100%;max-height:30vh}}
+</style>
+</head>
+<body>
+<h1>GTA VI save editor <span class="muted">(VIctory)</span></h1>
+<p>Edits the saves <a href="/">VIctory</a> keeps for the title's Xbox Series build v1.0.2.1. It runs entirely in this page:
+your save is never uploaded. Every field can be changed. Most field names are only known as hashes (<code>$0x…</code>);
+the few the game's executable names are shown in bold.</p>
+<ol>
+<li>In the game, open the <b>F1</b> menu and pick <b>EXPORT SAVE</b>. It writes a zip into <code>Saves</code> beside <code>game_scarlett_master.exe</code>.</li>
+<li>Open that zip here (or drop the <code>saves</code> folder from <code>%LOCALAPPDATA%\victory\data\7952987A</code>), edit, and press <b>Download edited save</b>.</li>
+<li>Put the downloaded zip into <code>Saves</code>, then <b>F1 › IMPORT SAVE</b> and pick it. VIctory backs up the current save first and puts the import in place at the next start.</li>
+</ol>
+<div id="drop">Drop the export zip or a <code>saves</code> folder here, or
+<label><button type="button" onclick="zipIn.click()">open a zip</button><input id="zipIn" type="file" accept=".zip" hidden></label>
+<label><button type="button" onclick="dirIn.click()">open a folder</button><input id="dirIn" type="file" webkitdirectory hidden></label></div>
+<p id="status" class="muted"></p>
+<div id="app" hidden>
+  <h2>Save containers</h2><div id="conts"></div>
+  <h2>Search</h2>
+  <p><input id="q" class="v" style="width:min(420px,100%)" placeholder="a value, a $0x hash, or a known name"> <span id="qn" class="muted"></span></p>
+  <div id="results"></div>
+  <h2 id="bh">Story blocks</h2>
+  <div class="row"><div id="blocks"></div><div id="view"><p class="muted">Pick a block.</p></div></div>
+  <h2>Save</h2>
+  <p><button id="dl" type="button">Download edited save</button> <span id="dlmsg" class="muted"></span></p>
+</div>
+<script>
+/*WBSIGN*/
+</script>
+<script>
+/*SAVECORE*/
+</script>
+<script>
+const NAMES = /*NAMES*/;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const keyName = k => { const m = /^\$0x([0-9a-f]{8})$/.exec(k); return m && NAMES[m[1]] ? `<b>${esc(NAMES[m[1]])}</b> <span>${esc(k)}</span>` : esc(k); };
+const status = (msg, cls = 'muted') => { $('status').className = cls; $('status').textContent = msg; };
+
+// JSON with positions: leaves remember where their literal sits in the text, so an edit replaces only that literal
+// and every other byte of the block (number formats included) stays as the game wrote it.
+function parseSpans(text) {
+  let i = 0;
+  const ws = () => { while (i < text.length && ' \t\r\n'.includes(text[i])) i++; };
+  const fail = m => { throw new Error(`${m} at ${i}`); };
+  function str() { const s = i; i++; while (text[i] !== '"') { if (text[i] === '\\') i++; i++; if (i >= text.length) fail('unterminated string'); } i++; return [s, i]; }
+  function val() {
+    ws(); const c = text[i];
+    if (c === '{') { i++; const keys = [], vals = []; ws(); if (text[i] === '}') { i++; return { t: 'o', keys, vals }; }
+      for (;;) { ws(); const [a, b] = str(); keys.push(JSON.parse(text.slice(a, b))); ws(); if (text[i++] !== ':') fail('expected :'); vals.push(val()); ws();
+        if (text[i] === ',') { i++; continue; } if (text[i++] !== '}') fail('expected }'); return { t: 'o', keys, vals }; } }
+    if (c === '[') { i++; const items = []; ws(); if (text[i] === ']') { i++; return { t: 'a', items }; }
+      for (;;) { items.push(val()); ws(); if (text[i] === ',') { i++; continue; } if (text[i++] !== ']') fail('expected ]'); return { t: 'a', items }; } }
+    if (c === '"') { const [s, e] = str(); return { t: 's', s, e }; }
+    const m = /^(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)/.exec(text.slice(i, i + 40));
+    if (!m) fail('unexpected ' + JSON.stringify(c));
+    const s = i; i += m[0].length; return { t: m[0][0] === 't' || m[0][0] === 'f' ? 'b' : m[0] === 'null' ? 'z' : 'n', s, e: i };
+  }
+  const root = val(); ws(); if (i !== text.length) fail('trailing text'); return root;
+}
+// A JSON document being edited: original text, its span tree, and the pending literal replacements.
+class Doc {
+  constructor(text, onchange) { this.text = text; this.tree = null; this.edits = new Map(); this.onchange = onchange; }
+  get root() { return this.tree || (this.tree = parseSpans(this.text)); }
+  literal(n) { return this.edits.has(n.s) ? this.edits.get(n.s)[1] : this.text.slice(n.s, n.e); }
+  original(n) { return this.text.slice(n.s, n.e); }
+  set(n, lit) { if (lit === this.original(n)) this.edits.delete(n.s); else this.edits.set(n.s, [n.e, lit]); this.onchange(); }
+  get dirty() { return this.edits.size > 0; }
+  result() {
+    if (!this.edits.size) return this.text;
+    let out = '', at = 0;
+    for (const s of [...this.edits.keys()].sort((a, b) => a - b)) { const [e, lit] = this.edits.get(s); out += this.text.slice(at, s) + lit; at = e; }
+    return out + this.text.slice(at);
+  }
+  replace(text) { parseSpans(text); this.text = text; this.tree = null; this.edits.clear(); this.onchange(); }
+}
+// Turns what was typed into a literal of the original's kind (keeps a number's decimal places).
+function toLiteral(orig, kind, typed) {
+  if (kind === 's') return JSON.stringify(typed);
+  if (kind === 'b') { if (typed !== 'true' && typed !== 'false') throw new Error('true or false'); return typed; }
+  if (kind === 'n') {
+    const t = typed.trim(); if (!/^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(t)) throw new Error('not a number');
+    const dec = /\.(\d+)/.exec(orig);
+    if (dec && !/[.eE]/.test(t)) return t + '.' + '0'.repeat(dec[1].length);
+    const tdec = /\.(\d+)$/.exec(t);
+    if (dec && tdec && tdec[1].length < dec[1].length) return t + '0'.repeat(dec[1].length - tdec[1].length);
+    if (!dec && /[.eE]/.test(orig) === false && /[.eE]/.test(t)) throw new Error('this field holds whole numbers');
+    return t;
+  }
+  throw new Error('null cannot be edited here; use raw JSON');
+}
+const shown = (doc, n) => n.t === 's' ? JSON.parse(doc.literal(n)) : doc.literal(n);
+function leafInput(doc, n, onDone) {
+  const inp = document.createElement('input'); inp.className = 'v'; inp.value = shown(doc, n);
+  if (doc.edits.has(n.s)) inp.classList.add('changed');
+  inp.onchange = () => {
+    try { doc.set(n, toLiteral(doc.original(n), n.t, inp.value)); inp.classList.toggle('changed', doc.edits.has(n.s)); inp.title = ''; inp.style.outline = ''; onDone && onDone(); }
+    catch (e) { inp.title = e.message; inp.style.outline = '2px solid var(--bad)'; }
+  };
+  return inp;
+}
+function renderTree(doc, node, label, depth = 0) {
+  if (node.t === 'o' || node.t === 'a') {
+    const d = document.createElement('details'), sm = document.createElement('summary');
+    const n = node.t === 'o' ? node.keys.length : node.items.length;
+    sm.innerHTML = `<span class="k">${label}</span> <span class="muted">${node.t === 'o' ? `{${n}}` : `[${n}]`}</span>`;
+    d.append(sm); let built = false;
+    const build = () => { if (built) return; built = true;
+      const kids = node.t === 'o' ? node.keys.map((k, j) => [keyName(k), node.vals[j]]) : node.items.map((v, j) => [String(j), v]);
+      for (const [k, v] of kids) d.append(renderTree(doc, v, k, depth + 1)); };
+    d.addEventListener('toggle', build);
+    if (depth < 2 && n <= 64) { d.open = true; build(); }
+    return d;
+  }
+  const row = document.createElement('div'); row.className = 'leaf';
+  row.innerHTML = `<span class="k">${label}</span>`;
+  if (node.t === 'b') {
+    const sel = document.createElement('select'); sel.innerHTML = '<option>true</option><option>false</option>'; sel.value = doc.literal(node);
+    sel.onchange = () => doc.set(node, sel.value); row.append(sel);
+  } else if (node.t === 'z') row.append(Object.assign(document.createElement('span'), { className: 'muted', textContent: 'null' }));
+  else row.append(leafInput(doc, node));
+  return row;
+}
+
+// ------------------------------------------------------------------------------------------------- state
+let FILES = null;            // Map(path -> Uint8Array) of everything loaded (zip entries or folder files)
+let CONTS = [];              // [{dir, path0, path1, c, docs, settings}]
+let SEL = null;
+
+function containersOf(files) {
+  const byDir = new Map();
+  for (const p of files.keys()) {
+    const m = /^(.*\/)?([^/]+~[0-9A-Fa-f]{16})\/v(\d+)\/([01]|manifest)$/.exec(p); if (!m) continue;
+    const key = (m[1] || '') + m[2], v = +m[3], cur = byDir.get(key);
+    if (!cur || v > cur.v) byDir.set(key, { name: m[2], dir: `${key}/v${v}`, v });
+  }
+  return [...byDir.values()].filter(x => files.has(`${x.dir}/0`) && files.has(`${x.dir}/1`));
+}
+function load(files) {
+  FILES = files; CONTS = []; SEL = null;
+  const found = containersOf(files);
+  if (!found.length) throw new Error('no save containers found (looked for <name>~<16 hex>/vN/0 and /1)');
+  for (const f of found) {
+    const c = SaveCore.openContainer(files.get(`${f.dir}/0`), files.get(`${f.dir}/1`));
+    const rec = { ...f, c };
+    if (c.jsav) rec.docs = c.jsav.entries.map((e, k) => new Doc(e.text, refreshDirty));
+    else if (c.kind === 'settings') rec.docs = [new Doc(new TextDecoder().decode(c.raw), refreshDirty)];
+    else rec.words = new Uint32Array(c.raw.buffer.slice(c.raw.byteOffset, c.raw.byteOffset + (c.raw.length & ~3)));
+    rec.words0 = rec.words && rec.words.slice();
+    CONTS.push(rec);
+  }
+  renderConts(); $('app').hidden = false;
+  const story = CONTS.find(r => r.c.kind === 'story'); renderBlocks(story);
+  status(`Loaded ${CONTS.length} container(s). Nothing has left this page.`, 'ok');
+}
+const isDirty = r => (r.docs && r.docs.some(d => d.dirty)) || (r.words && r.words.some((w, i) => w !== r.words0[i])) || (r.c.newLabel !== undefined && r.c.newLabel !== r.c.label);
+function refreshDirty() {
+  document.querySelectorAll('#blocks div').forEach(el => { const r = CONTS[+el.dataset.c], d = r.docs[+el.dataset.k]; el.classList.toggle('dirty', d.dirty); });
+  $('dlmsg').textContent = CONTS.some(isDirty) ? 'unsaved changes' : '';
+}
+function renderConts() {
+  const box = $('conts'); box.innerHTML = '';
+  CONTS.forEach((r, ci) => {
+    const d = document.createElement('div'); d.className = 'cont';
+    const what = { story: 'story progress (encrypted, signed)', player: 'player profile (binary)', settings: 'game settings (VIctory\'s IMPORT SAVE never carries these)' }[r.c.kind] || r.c.kind;
+    d.innerHTML = `<b>${esc(r.name.split('~')[0])}</b> <span class="muted">${esc(what)}, ${r.c.raw.length.toLocaleString()} bytes</span><br>`;
+    const lab = document.createElement('input'); lab.className = 'v'; lab.style.width = '32ch'; lab.value = r.c.label;
+    lab.onchange = () => { r.c.newLabel = lab.value; refreshDirty(); };
+    d.append('Label: ', lab, ' ');
+    if (r.docs) { const b = document.createElement('button'); b.type = 'button'; b.textContent = r.c.kind === 'story' ? 'blocks' : 'edit';
+      b.onclick = () => r.c.kind === 'story' ? renderBlocks(r) : openDoc(ci, 0); d.append(b); }
+    if (r.words) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'edit'; b.onclick = () => renderWords(r); d.append(b); }
+    box.append(d);
+  });
+}
+function blockTitle(r, k) {
+  if (!r.c.jsav) return 'settings';
+  const e = r.c.jsav.entries[k], group = k < r.c.jsav.ncode ? 'code' : 'script', h = e.hash.toString(16).padStart(8, '0');
+  return `${group} ${NAMES[h] ? `<b>${esc(NAMES[h])}</b> ` : ''}$0x${h} <span class="muted">${e.text.length.toLocaleString()} B</span>`;
+}
+function renderBlocks(r) {
+  const box = $('blocks'); box.innerHTML = '';
+  if (!r) { box.innerHTML = '<div class="muted">no story save loaded</div>'; return; }
+  const ci = CONTS.indexOf(r);
+  r.docs.forEach((d, k) => { const el = document.createElement('div'); el.dataset.c = ci; el.dataset.k = k; el.innerHTML = blockTitle(r, k);
+    el.onclick = () => openDoc(ci, k); box.append(el); });
+  refreshDirty();
+}
+function openDoc(ci, k, path) {
+  const r = CONTS[ci], doc = r.docs[k]; SEL = [ci, k];
+  document.querySelectorAll('#blocks div').forEach(el => el.classList.toggle('sel', +el.dataset.c === ci && +el.dataset.k === k));
+  const v = $('view'); v.innerHTML = `<p>${blockTitle(r, k)} <button type="button" id="raw">raw JSON</button> <button type="button" id="undo">undo changes</button></p>`;
+  const holder = document.createElement('div'); holder.className = 'tree'; v.append(holder);
+  try { holder.append(renderTree(doc, doc.root, 'root')); } catch (e) { holder.textContent = 'cannot show this block: ' + e.message; }
+  $('undo').onclick = () => { doc.edits.clear(); doc.onchange(); openDoc(ci, k); };
+  $('raw').onclick = () => {
+    v.innerHTML = '<p>Raw JSON of this block. Structural changes are yours to get right: the game reads what it finds. <button type="button" id="apply">apply</button> <button type="button" id="back">back</button> <span id="rawmsg"></span></p>';
+    const ta = document.createElement('textarea'); ta.value = doc.result(); ta.spellcheck = false; v.append(ta);
+    $('back').onclick = () => openDoc(ci, k);
+    $('apply').onclick = () => { try { JSON.parse(ta.value); doc.replace(ta.value); openDoc(ci, k); } catch (e) { $('rawmsg').className = 'bad'; $('rawmsg').textContent = e.message; } };
+  };
+  if (path) { let el = holder.firstChild; for (const step of path) { if (el.tagName !== 'DETAILS') break; el.open = true; el.dispatchEvent(new Event('toggle')); el = [...el.children].slice(1)[step]; if (!el) break; } if (el) el.scrollIntoView({ block: 'center' }); }
+}
+function renderWords(r) {
+  SEL = null; document.querySelectorAll('#blocks div').forEach(el => el.classList.remove('sel'));
+  const v = $('view'); v.innerHTML = `<p><b>${esc(r.name.split('~')[0])}</b>: its payload as 32-bit words (little-endian). Edit in decimal or 0x hex.</p>`;
+  const t = document.createElement('table'); t.className = 'grid';
+  t.innerHTML = '<tr><th>offset</th><th>hex</th><th>value</th><th>as float</th></tr>';
+  const f = new Float32Array(1), fu = new Uint32Array(f.buffer);
+  r.words.forEach((w, i) => {
+    if (w === 0 && r.words0[i] === 0 && i > 0 && r.words[i - 1] === 0 && r.words0[i - 1] === 0) return;
+    const tr = document.createElement('tr'); fu[0] = w;
+    tr.innerHTML = `<td>+0x${(i * 4).toString(16)}</td><td>${w.toString(16).padStart(8, '0')}</td><td></td><td class="muted">${Number.isFinite(f[0]) && Math.abs(f[0]) > 1e-6 && Math.abs(f[0]) < 1e9 ? +f[0].toPrecision(7) : ''}</td>`;
+    const inp = document.createElement('input'); inp.className = 'v'; inp.value = w; if (w !== r.words0[i]) inp.classList.add('changed');
+    inp.onchange = () => { const x = Number(inp.value.trim()); if (!Number.isInteger(x) || x < 0 || x > 0xffffffff) { inp.style.outline = '2px solid var(--bad)'; return; }
+      inp.style.outline = ''; r.words[i] = x; renderWords(r); refreshDirty(); };
+    tr.children[2].append(inp); t.append(tr);
+  });
+  v.append(t, Object.assign(document.createElement('p'), { className: 'muted', textContent: 'Runs of zero words are folded; the first of each run is shown.' }));
+}
+
+// ------------------------------------------------------------------------------------------------- search
+function search(q) {
+  const out = []; q = q.trim().toLowerCase(); if (q.length < 2) return out;
+  const hq = /^[0-9a-f]{8}$/.test(q.replace(/^\$?0x/, '')) ? q.replace(/^\$?0x/, '') : null;
+  CONTS.forEach((r, ci) => (r.docs || []).forEach((doc, k) => {
+    if (!doc.text.toLowerCase().includes(hq || q) && !Object.values(NAMES).some(n => n.toLowerCase().includes(q))) return;
+    const walk = (n, path, keys) => {
+      if (out.length >= 300) return;
+      if (n.t === 'o') n.keys.forEach((key, j) => walk(n.vals[j], path.concat(j), keys.concat(key)));
+      else if (n.t === 'a') n.items.forEach((v, j) => walk(v, path.concat(j), keys.concat(String(j))));
+      else {
+        const lit = doc.literal(n).toLowerCase(), names = keys.map(x => { const m = /^\$0x([0-9a-f]{8})$/.exec(x); return (m && NAMES[m[1]] || x).toLowerCase(); });
+        if (lit.includes(q) || keys.some(x => x.toLowerCase().includes(hq || q)) || names.some(x => x.includes(q))) out.push({ ci, k, doc, n, path, keys });
+      }
+    };
+    try { walk(doc.root, [], []); } catch (e) {}
+  }));
+  return out;
+}
+let qTimer = 0;
+$('q').oninput = () => { clearTimeout(qTimer); qTimer = setTimeout(() => {
+  const res = search($('q').value), box = $('results'); box.innerHTML = '';
+  $('qn').textContent = $('q').value.trim().length < 2 ? '' : `${res.length}${res.length >= 300 ? '+' : ''} match(es)`;
+  for (const m of res) {
+    const row = document.createElement('div'), r = CONTS[m.ci];
+    const where = r.c.jsav ? blockTitle(r, m.k) : esc(r.name.split('~')[0]);
+    row.innerHTML = `<span>${where}</span><span class="k">${m.keys.slice(-3).map(keyName).join(' › ')}</span>`;
+    if (m.n.t !== 'z') row.append(m.n.t === 'b' ? (() => { const s = document.createElement('select'); s.innerHTML = '<option>true</option><option>false</option>'; s.value = m.doc.literal(m.n); s.onchange = () => m.doc.set(m.n, s.value); return s; })() : leafInput(m.doc, m.n));
+    const go = document.createElement('button'); go.type = 'button'; go.textContent = 'show'; go.onclick = () => openDoc(m.ci, m.k, m.path); row.append(go);
+    box.append(row);
+  }
+}, 250); };
+
+// ------------------------------------------------------------------------------------------------- load / save
+async function fromZip(file) { load(await SaveCore.readZip(new Uint8Array(await file.arrayBuffer()))); LOADED = file.name.replace(/\.zip$/i, ''); }
+async function fromFolder(list) {
+  const files = new Map(), all = [...list];
+  for (const f of all) { const p = (f.webkitRelativePath || f.fullPath || f.name).replace(/\\/g, '/').replace(/^\//, ''); files.set(p, new Uint8Array(await f.arrayBuffer())); }
+  load(files); LOADED = 'save';
+}
+let LOADED = 'save';
+const guard = f => async (...a) => { try { status('Reading…'); await f(...a); } catch (e) { status('Could not open that: ' + e.message, 'bad'); console.error(e); } };
+$('zipIn').onchange = guard(() => fromZip($('zipIn').files[0]));
+$('dirIn').onchange = guard(() => fromFolder($('dirIn').files));
+const drop = $('drop');
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = guard(async e => {
+  e.preventDefault(); drop.classList.remove('over');
+  const items = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  if (items.length === 1 && items[0].isFile && /\.zip$/i.test(items[0].name)) return fromZip(e.dataTransfer.files[0]);
+  const files = [];
+  const walk = ent => new Promise((ok, no) => {
+    if (ent.isFile) ent.file(f => { f.fullPath = ent.fullPath; files.push(f); ok(); }, no);
+    else { const rd = ent.createReader(), all = []; const more = () => rd.readEntries(es => es.length ? (all.push(...es), more()) : Promise.all(all.map(walk)).then(ok, no), no); more(); }
+  });
+  await Promise.all(items.map(walk)); await fromFolder(files);
+});
+const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+$('dl').onclick = guard(async () => {
+  const changed = CONTS.filter(isDirty);
+  if (!changed.length) { status('Nothing changed yet.'); return; }
+  status('Rebuilding: compressing, encrypting and signing the story save takes a few seconds…');
+  await new Promise(ok => setTimeout(ok, 30));
+  const out = new Map(FILES), settingsOnly = new Map();
+  for (const r of changed) {
+    if (r.docs && r.c.jsav) r.docs.forEach((d, k) => { r.c.jsav.entries[k].text = d.result(); });
+    if (r.docs && !r.c.jsav) r.c.raw = new TextEncoder().encode(r.docs[0].result());
+    if (r.words) { const raw = r.c.raw.slice(); new Uint8Array(raw.buffer).set(new Uint8Array(r.words.buffer)); r.c.raw = raw; }
+    const { b0, b1 } = SaveCore.buildContainer(r.c);
+    const check = SaveCore.openContainer(b0, b1);           // re-read what was written: sizes, checksums, decryption
+    const want = r.c.jsav ? SaveCore.buildJsav(r.c.jsav) : r.c.raw;
+    if (check.raw.length !== want.length || check.raw.some((x, i) => x !== want[i])) throw new Error('self-check failed for ' + r.name + ': the rebuilt save does not read back as edited');
+    const target = r.c.kind === 'settings' ? settingsOnly : out;
+    target.set(`${r.dir}/0`, b0); target.set(`${r.dir}/1`, b1);
+    if (target === settingsOnly) settingsOnly.set(`${r.dir}/manifest`, FILES.get(`${r.dir}/manifest`));
+  }
+  const name = `${LOADED} edited ${stamp()}.zip`;
+  const save = (blob, n) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); };
+  if (changed.some(r => r.c.kind !== 'settings')) save(SaveCore.writeZip(out), name);
+  if (settingsOnly.size) save(SaveCore.writeZip(settingsOnly), `settings edited ${stamp()}.zip`);
+  status(`Done: ${changed.map(r => r.name.split('~')[0]).join(', ')} rebuilt and checked.` + (settingsOnly.size ?
+    '\nSettings are never imported by VIctory: with the game closed, copy the two files from the settings zip over the ones in\n%LOCALAPPDATA%\\victory\\data\\7952987A\\saves\\…\\SettingsProfileSettings~…\\v<N>\\' : ''), 'ok');
+});
+</script>
+</body>
+</html>

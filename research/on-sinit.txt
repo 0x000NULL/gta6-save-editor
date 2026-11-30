@@ -1,0 +1,1 @@
+r $t1 = @$t1 + 1; .printf "==SIGN-INIT %d blob %p out %p\n", @$t1, @rcx, @rdx; .if (@$t1 == 1) { .writemem H:\GTA6\research-scratch\sk-blob1.bin @rcx L0x400 } .elsif (@$t1 == 2) { .writemem H:\GTA6\research-scratch\sk-blob2.bin @rcx L0x400; bd 1 }; k 12; gc

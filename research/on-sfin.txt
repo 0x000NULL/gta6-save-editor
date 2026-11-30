@@ -1,0 +1,1 @@
+r $t2 = @$t2 + 1; .printf "==SIGN-FINAL %d ctx %p out %p\n", @$t2, @rcx, @rdx; .if (@$t2 == 1) { .writemem H:\GTA6\research-scratch\sk-finctx1.bin @rcx L0x538; k 12; gc } .else { .writemem H:\GTA6\research-scratch\sk-finctx2.bin @rcx L0x538; k 12; .logclose; qd }

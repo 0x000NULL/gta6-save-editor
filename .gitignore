@@ -1,0 +1,7 @@
+# game-derived inputs and build outputs: never committed
+*.json
+*.bin
+wbsign.js
+savecore.js
+build/
+__pycache__/
