@@ -71,6 +71,13 @@ for (const d of fs.readdirSync(root)) for (const v of fs.readdirSync(path.join(r
       const sk = blockIndex('Stats_2'), st = statRows(STORY.docs[sk], sk).filter(r => r.a === 0x6cd9e9f2).map(r => STORY.docs[sk].literal(r.n));
       return [old, w.doc.literal(w.n), st.join('/')]; })()`);
     ok(cash === 'no cash' || (BigInt(cash[1]) === BigInt(cash[0]) + 10000n && (cash[2].split('/').includes(cash[1]) || !cash[2].split('/').includes(cash[0]))), 'wallet edit sets the item and its stat: ' + cash);
+    const comp = await b.evaluate(`(() => { TAB = GROUPS.findIndex(g => g[0] === 'Story & missions'); renderTabs();
+      const sel = [...document.querySelectorAll('#pane select')].find(x => x.options.length > 50); if (!sel) return 'no picker';
+      sel.value = 'mny_escrt'; [...document.querySelectorAll('#pane button')].find(x => x.textContent === 'mark completed').click();
+      const k = blockIndex('ScriptGameCompletion'), d = STORY.docs[k], list = get(blockRoot(d, k).node, '$0x7ed0c5af');
+      const hs = list.items.map(it => parseInt(JSON.parse(d.literal(get(get(it, '$0xea0ddfb4'), '$data'))).slice(2), 16) | 0);
+      return [hs.includes(joaat('mny_escrt') | 0), hs.every((x, i) => !i || hs[i - 1] < x)]; })()`);
+    ok(comp[0] === true && comp[1] === true, 'mark completed adds the mission in sorted order: ' + comp);
     // settings and player profile tabs render and take an edit
     const other = await b.evaluate(`(() => { const r = [];
       const st = CONTS.find(c => c.c.kind === 'settings'), pl = CONTS.find(c => c.c.kind === 'player');

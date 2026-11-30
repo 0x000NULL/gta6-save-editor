@@ -79,6 +79,7 @@ const NAMES = /*NAMES*/;     // hash -> name the game itself holds
 const GUESS = /*GUESS*/;     // hash -> name found by dictionary search (likely, not proven)
 const SCHEMA = /*SCHEMA*/;   // {s: {struct: [base, size, members]}, b: {block: struct}}; member = [hash, type, sub, extra, count]
 const NOTES = /*NOTES*/;     // "member" or "block/member" -> what it is
+const MISSIONS = /*MISSIONS*/;  // mission ids from the game's story cutscene list (story000/anim/cinematic/animscene/<id>)
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const hx = h => (h >>> 0).toString(16).padStart(8, '0');
@@ -754,6 +755,7 @@ function renderStory(pane) {
       const tr = el('tr', '', `<td>${h}</td><td>${esc(nameOf(h) || '')}</td><td></td>`); if (ac) tr.lastChild.append(inputFor(doc, ac, [0, T.S16, 0])); t.append(tr); }
     p.append(el('h3', '', `Steps reached (${steps.items.length})`), t);
   }
+  renderCompleted(p);
   const lk = blockIndex('ScriptFlowTaskLog');
   if (lk >= 0) { const d2 = STORY.docs[lk], log = get(blockRoot(d2, lk).node, '$0x17c865dc');
     if (log && log.t === 'a' && log.items.length) { const t = el('table', 'grid'); t.innerHTML = '<tr><th>objective</th><th>done</th></tr>';
@@ -803,6 +805,34 @@ function renderVehicles(pane) {
     }
   });
   p.append(t);
+}
+// ScriptGameCompletion: one entry per completed mission, {"$0xea0ddfb4":{"$data":"0x<joaat(mission id)>"},
+// CompletionType}, kept sorted by the hash as a signed 32-bit number.
+const s32 = h => (h | 0);
+function renderCompleted(p) {
+  const k = blockIndex('ScriptGameCompletion'); if (k < 0) return;
+  const doc = STORY.docs[k], list = get(blockRoot(doc, k).node, '$0x7ed0c5af'); if (!list || list.t !== 'a') return;
+  const hashOf = it => parseInt(JSON.parse(doc.literal(get(get(it, '$0xea0ddfb4'), '$data'))).slice(2), 16) >>> 0;
+  const done = new Set(list.items.map(hashOf));
+  const t = el('table', 'grid'); t.innerHTML = '<tr><th>mission</th><th>completion type</th></tr>';
+  for (const it of list.items) { const h = hashOf(it), ct = get(it, '$0x56a4ee91'), tr = el('tr', '', `<td>${esc(nameOf(hx(h)) || '#' + hx(h))}</td><td></td>`);
+    if (ct) tr.lastChild.append(inputFor(doc, ct, [0, T.S8, 0])); t.append(tr); }
+  const row = el('div', 'leaf'), sel = el('select', 'v');
+  sel.innerHTML = MISSIONS.filter(m => !done.has(joaat(m))).map(m => `<option>${esc(m)}</option>`).join('');
+  const add = el('button', 's', 'mark completed'); add.type = 'button';
+  add.onclick = () => {
+    const h = joaat(sel.value), entry = `{"$0xea0ddfb4":{"$data":"0x${hx(h)}"},"$0x56a4ee91":1}`;
+    doc.splice((text, root) => {
+      const arr = walkPath(root, blockRoot(doc, k).path.concat('$0x7ed0c5af'));
+      const after = arr.items.find(it => s32(parseInt(JSON.parse(text.slice(get(get(it, '$0xea0ddfb4'), '$data').s, get(get(it, '$0xea0ddfb4'), '$data').e)).slice(2), 16)) > s32(h));
+      if (after) return text.slice(0, after.s) + entry + ',' + text.slice(after.s);
+      const at = arr.e - 1; return text.slice(0, at) + (arr.items.length ? ',' : '') + entry + text.slice(at);
+    });
+    renderTabs();
+  };
+  row.append(sel, add);
+  p.append(el('h3', '', `Completed missions (${list.items.length})`),
+    el('p', 'note', "Mission ids come from the game's story cutscene list. Marking one completed adds it to the completion list (likely what replay and completion menus read); it does not by itself move the story flow forward."), t, row);
 }
 // Before a rebuild: every Vehicles entry's crc is the CRC-32 of its bytes.
 function fixVehicleCrcs() {
