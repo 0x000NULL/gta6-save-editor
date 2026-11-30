@@ -78,6 +78,15 @@ for (const d of fs.readdirSync(root)) for (const v of fs.readdirSync(path.join(r
       const hs = list.items.map(it => parseInt(JSON.parse(d.literal(get(get(it, '$0xea0ddfb4'), '$data'))).slice(2), 16) | 0);
       return [hs.includes(joaat('mny_escrt') | 0), hs.every((x, i) => !i || hs[i - 1] < x)]; })()`);
     ok(comp[0] === true && comp[1] === true, 'mark completed adds the mission in sorted order: ' + comp);
+    const donorDir = process.argv[4];
+    if (donorDir) {
+      const df = {}; for (const d of fs.readdirSync(donorDir)) for (const v of fs.readdirSync(path.join(donorDir, d))) for (const f of fs.readdirSync(path.join(donorDir, d, v))) df[`${d}/${v}/${f}`] = fs.readFileSync(path.join(donorDir, d, v, f)).toString('base64');
+      const cp = await b.evaluate(`(async () => { const F = new Map(Object.entries(${JSON.stringify(df)}).map(([k, v]) => [k, Uint8Array.from(atob(v), c => c.charCodeAt(0))]));
+        const d = (await donorStory(F))[0], copied = copyProgress(d), k = blockIndex('ScriptFlow');
+        const want = d.jsav.entries.find(e => nameOf(hx(e.hash)) === 'ScriptFlow').text;
+        return [copied.join(','), STORY.docs[k].result() === want, STORY.c.newCompletion]; })()`);
+      ok(cp[1] === true && cp[0].includes('completion %'), 'copy progress from another save: ' + JSON.stringify(cp));
+    }
     // settings and player profile tabs render and take an edit
     const other = await b.evaluate(`(() => { const r = [];
       const st = CONTS.find(c => c.c.kind === 'settings'), pl = CONTS.find(c => c.c.kind === 'player');
