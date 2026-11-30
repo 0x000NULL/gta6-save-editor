@@ -541,7 +541,7 @@ function renderWords(pane, r) {
 }
 function renderGroup(pane, [title, about, names]) {
   pane.append(el('p', 'muted', esc(about)));
-  const special = { Stats: renderStats, Inventory: renderInventory, Characters: renderCharacters, 'Money & business': renderMoney };
+  const special = { Stats: renderStats, Inventory: renderInventory, Characters: renderCharacters, 'Money & business': renderMoney, 'Story & missions': renderStory };
   if (special[title]) special[title](pane);
   for (const n of names) {
     const k = blockIndex(n); if (k < 0) continue;
@@ -576,41 +576,43 @@ function renderAll(pane) {
 }
 
 // ------------------------------------------------------------------------------------------------- special panels
-// Stats_2: each stat is (metric, subject, scope) indexes into three name tables, with one value array per type.
+// Stats_2: each stat is (metric, subject, scope) indexes into three name tables, with one value list per type.
+function statRows(doc, k) {
+  const root = blockRoot(doc, k).node;
+  const tbl = key => { const n = get(get(root, key), '$data'); return n ? n.items.map(x => Number(doc.literal(x)) >>> 0) : []; };
+  const A = tbl('$0x50983a95'), B = tbl('$0x592f1d24'), C = tbl('$0xe93457ea');
+  const nm = h => nameOf(hx(h)) || '#' + hx(h);
+  const rows = [];
+  root.keys.forEach((key, j) => {
+    const sec = root.vals[j]; if (sec.t !== 'o' || !get(sec, '$0x92f37a48')) return;
+    const ia = get(get(sec, '$0x92f37a48'), '$data'), ib = get(get(sec, '$0x4d20ff5b'), '$data'), is = get(get(sec, '$0x46be9d78'), '$data');
+    let vals = get(sec, '$0x450ce2f0'); vals = vals && vals.t === 'o' ? get(vals, '$data') : vals;
+    if (!ia || !vals) return;
+    const kind = nameOf(key.slice(3)) || key;
+    ia.items.forEach((x, i) => { const a = A[+doc.literal(x)], b = B[+doc.literal(ib.items[i])], c = C[+doc.literal(is.items[i])];
+      rows.push({ kind, a, b, c, name: `${nm(a)}.${nm(b)}`, scope: nm(c), n: vals.items[i] }); });
+  });
+  return rows;
+}
+const statInput = (doc, r) => r.n.t === 'b' ? boolInput(doc, r.n) : r.n.t === 's' ? inputFor(doc, r.n, null, null, { hash: 7 }) : inputFor(doc, r.n, r.kind === 'FloatData' ? [0, T.F32, 0] : [0, T.I64, 0]);
 function renderStats(pane) {
   const k = blockIndex('Stats_2'); if (k < 0) return;
   const doc = STORY.docs[k], p = el('div', 'panel'); pane.append(p);
-  const draw = () => {
-    p.innerHTML = '<h3>Stats</h3>';
-    const br = blockRoot(doc, k), root = br.node;
-    const tbl = key => { const n = get(get(root, key), '$data'); return n ? n.items.map(x => Number(doc.literal(x)) >>> 0) : []; };
-    const A = tbl('$0x50983a95'), B = tbl('$0x592f1d24'), C = tbl('$0xe93457ea');
-    const nm = h => nameOf(hx(h)) || '#' + hx(h);
-    const rows = [];
-    root.keys.forEach((key, j) => {
-      const sec = root.vals[j]; if (sec.t !== 'o' || !get(sec, '$0x92f37a48')) return;
-      const ia = get(get(sec, '$0x92f37a48'), '$data'), ib = get(get(sec, '$0x4d20ff5b'), '$data'), is = get(get(sec, '$0x46be9d78'), '$data');
-      let vals = get(sec, '$0x450ce2f0'); vals = vals && vals.t === 'o' ? get(vals, '$data') : vals;
-      if (!ia || !vals) return;
-      const kind = nameOf(key.slice(3)) || key;
-      ia.items.forEach((x, i) => rows.push({ kind, name: `${nm(A[+doc.literal(x)])}.${nm(B[+doc.literal(ib.items[i])])}`, scope: nm(C[+doc.literal(is.items[i])]), n: vals.items[i] }));
-    });
-    const bar = el('div', 'pager'); const q = el('input', 'v wide'); q.placeholder = 'filter: money, kills, jason…';
-    const nz = el('input'); nz.type = 'checkbox'; const info = el('span', 'muted');
-    bar.append(q, el('label', '', ''), nz, ' non-zero only ', info); p.append(bar);
-    p.append(el('p', 'note', 'Each stat is metric.subject at a scope. Names come from the save\'s own name tables; # marks names not recovered yet.'));
-    const t = el('table', 'grid'); p.append(t);
-    const show = () => {
-      const f = q.value.trim().toLowerCase();
-      const hit = rows.filter(r => (!f || (r.kind + ' ' + r.name + ' ' + r.scope).toLowerCase().includes(f)) && (!nz.checked || !/^(0(\.0+)?|false|"0x0+")$/.test(doc.literal(r.n))));
-      info.textContent = `${hit.length} of ${rows.length}` + (hit.length > 400 ? ' (first 400 shown)' : '');
-      t.innerHTML = '<tr><th>type</th><th>stat</th><th>scope</th><th>value</th></tr>';
-      for (const r of hit.slice(0, 400)) { const tr = el('tr', '', `<td>${esc(r.kind)}</td><td>${esc(r.name)}</td><td>${esc(r.scope)}</td><td></td>`);
-        tr.lastChild.append(r.n.t === 'b' ? boolInput(doc, r.n) : r.n.t === 's' ? inputFor(doc, r.n, null, null, { hash: 7 }) : inputFor(doc, r.n, r.kind === 'FloatData' ? [0, T.F32, 0] : [0, T.I64, 0])); t.append(tr); }
-    };
-    q.oninput = show; nz.onchange = show; show();
+  p.innerHTML = '<h3>Stats</h3>';
+  const rows = statRows(doc, k);
+  const bar = el('div', 'pager'); const q = el('input', 'v wide'); q.placeholder = 'filter: money, kills, time…';
+  const nz = el('input'); nz.type = 'checkbox'; const info = el('span', 'muted');
+  bar.append(q, nz, ' non-zero only ', info); p.append(bar);
+  p.append(el('p', 'note', "Each stat is metric.subject at a scope. Names come from the save's own name tables; # marks names not recovered yet. Scope #5b5eeffe is the whole game; #b3634b85 and #25350e5c are per-character."));
+  const t = el('table', 'grid'); p.append(t);
+  const show = () => {
+    const f = q.value.trim().toLowerCase();
+    const hit = rows.filter(r => (!f || (r.kind + ' ' + r.name + ' ' + r.scope).toLowerCase().includes(f)) && (!nz.checked || !/^(0(\.0+)?|false|"0x0+")$/.test(doc.literal(r.n))));
+    info.textContent = `${hit.length} of ${rows.length}` + (hit.length > 400 ? ' (first 400 shown)' : '');
+    t.innerHTML = '<tr><th>type</th><th>stat</th><th>scope</th><th>value</th></tr>';
+    for (const r of hit.slice(0, 400)) { const tr = el('tr', '', `<td>${esc(r.kind)}</td><td>${esc(r.name)}</td><td>${esc(r.scope)}</td><td></td>`); tr.lastChild.append(statInput(doc, r)); t.append(tr); }
   };
-  draw();
+  q.oninput = show; nz.onchange = show; show();
 }
 // Inventory_2: per inventory, parallel lists of item guids, slots, item hashes, categories and quantities.
 function renderInventory(pane) {
@@ -649,9 +651,90 @@ function renderCharacters(pane) {
   }
   p.append(t);
 }
+// Money: the bank ledger (running Balance per account) and every money-like stat. Not yet confirmed against a save
+// that holds cash.
+const DELTA = '$0xa662d8be', BALANCE = '$0x' + hx(joaat('Balance')), ENTRYID = '$0x9d8e7980';
+function addLedgerEntry(doc, k, h, amount) {
+  doc.splice((text, root) => {
+    const br = blockRoot(doc, k), arr = walkPath(root, br.path.concat('$0x' + h)), last = arr.items[arr.items.length - 1];
+    const lit = n => text.slice(n.s, n.e);
+    let entry = last ? lit(last) : structDefault(memberOf(br.sn, '$0x' + h)[3][3]);
+    const o = parseSpans(entry), prev = last && get(last, BALANCE) ? BigInt(lit(get(last, BALANCE))) : 0n;
+    const bal = BigInt(numLiteral([0, T.S32, 0], String(prev + amount))), id = last && get(last, ENTRYID) ? BigInt(lit(get(last, ENTRYID))) + 1n : 1n;
+    for (const [n, v] of [[get(o, ENTRYID), id], [get(o, DELTA), amount], [get(o, BALANCE), bal]].filter(x => x[0]).sort((a, b) => b[0].s - a[0].s))
+      entry = entry.slice(0, n.s) + v.toString() + entry.slice(n.e);
+    const at = arr.e - 1; return text.slice(0, at) + (arr.items.length ? ',' : '') + entry + text.slice(at);
+  });
+}
 function renderMoney(pane) {
   const p = el('div', 'panel'); pane.append(p);
-  p.innerHTML = '<h3>Money</h3><p class="note">' + esc(NOTES.money || 'Where the cash total lives is being mapped; the bank ledger, stats and enterprises below are all editable.') + '</p>';
+  p.innerHTML = "<h3>Money</h3><p class=\"note\">Not yet confirmed against a save with cash in it: the bank ledger keeps a running Balance per account (the last entry's Balance is the account's total), and the stats below count money earned and spent.</p>";
+  const k = blockIndex('ScriptBankLedger');
+  if (k >= 0) {
+    const doc = STORY.docs[k], br = blockRoot(doc, k), t = el('table', 'grid');
+    t.innerHTML = '<tr><th>account</th><th>entries</th><th>last Delta</th><th>last Balance</th><th></th></tr>';
+    for (const h of ['92a8e532', '1e1e8a08', 'f4a14422']) {
+      const list = get(br.node, '$0x' + h); if (!list || list.t !== 'a') continue;
+      const last = list.items[list.items.length - 1], tr = el('tr', '', `<td>${keyHtml(h)}</td><td>${list.items.length}</td><td></td><td></td><td></td>`);
+      if (last && get(last, DELTA)) tr.children[2].append(inputFor(doc, get(last, DELTA), [0, T.S32, 0]));
+      if (last && get(last, BALANCE)) tr.children[3].append(inputFor(doc, get(last, BALANCE), [0, T.S32, 0]));
+      const add = el('button', 's', 'add deposit…'); add.type = 'button'; add.title = 'append a ledger entry: Delta = amount, Balance = last Balance + amount';
+      add.onclick = () => { const v = prompt('Amount to add to this account'); if (v === null) return;
+        try { addLedgerEntry(doc, k, h, BigInt(numLiteral([0, T.S32, 0], v))); renderTabs(); } catch (e) { status(e.message, 'bad'); } };
+      tr.children[4].append(add); t.append(tr);
+    }
+    p.append(t);
+  }
+  const sk = blockIndex('Stats_2');
+  if (sk >= 0) {
+    const doc = STORY.docs[sk], rows = statRows(doc, sk).filter(r => /cash|money|wallet|bank|dollar|spent|earn|price|income/i.test(r.name));
+    const t = el('table', 'grid'); t.innerHTML = '<tr><th>type</th><th>stat</th><th>scope</th><th>value</th></tr>';
+    for (const r of rows) { const tr = el('tr', '', `<td>${esc(r.kind)}</td><td>${esc(r.name)}</td><td>${esc(r.scope)}</td><td></td>`); tr.lastChild.append(statInput(doc, r)); t.append(tr); }
+    p.append(el('h3', '', 'Money stats'), t);
+  }
+}
+// Story: completion %, the flow steps reached, the objective log. Completion lives twice: the stat
+// #d3526971.story at the whole-game scope, and the header float the load menu shows (blob 0 +0x158). Both are set.
+const STORY_PCT = { a: 0xd3526971, b: joaat('story'), c: 0x5b5eeffe };
+function renderStory(pane) {
+  const p = el('div', 'panel'); pane.append(p);
+  p.innerHTML = '<h3>Story progress</h3>';
+  const sk = blockIndex('Stats_2');
+  if (sk >= 0) {
+    const sdoc = STORY.docs[sk], r = statRows(sdoc, sk).find(x => x.a === STORY_PCT.a && x.b === STORY_PCT.b && x.c === STORY_PCT.c);
+    if (r) {
+      const row = el('div', 'leaf', '<span class="k">completion %</span> <span class="note">shown in the load menu; 0.99 after the opening, 1.98 entering chapter 1</span>');
+      const inp = el('input', 'v'); inp.value = sdoc.literal(r.n);
+      inp.onchange = () => { try { const lit = numLiteral([0, T.F32, 0], inp.value); sdoc.set(r.n, lit); STORY.c.newCompletion = Number(lit); inp.classList.remove('badv'); refreshDirty(); } catch (e) { inp.classList.add('badv'); inp.title = e.message; } };
+      row.append(inp); p.append(row);
+    }
+  }
+  p.append(el('p', 'note', "The story is a flow of steps named by hash; the game records each step it has reached. Which hashes belong to later chapters is not known, so adding steps by hand is at your own risk; keep VIctory's backup."));
+  const k = blockIndex('ScriptFlow'); if (k < 0) return;
+  const doc = STORY.docs[k], root = get(blockRoot(doc, k).node, '$0xb1c573d9');
+  const steps = root && get(root, '$0xaabfe8db');
+  if (steps && steps.t === 'a') {
+    const t = el('table', 'grid'); t.innerHTML = '<tr><th>step</th><th>name</th><th>times run</th></tr>';
+    for (const it of steps.items) { const id = get(it, '$0xe30a73b2'), ac = get(it, '$0xfd24cf9c'), h = hx(Number(BigInt(doc.literal(id)) & 0xffffffffn));
+      const tr = el('tr', '', `<td>${h}</td><td>${esc(nameOf(h) || '')}</td><td></td>`); if (ac) tr.lastChild.append(inputFor(doc, ac, [0, T.S16, 0])); t.append(tr); }
+    p.append(el('h3', '', `Steps reached (${steps.items.length})`), t);
+  }
+  const lk = blockIndex('ScriptFlowTaskLog');
+  if (lk >= 0) { const d2 = STORY.docs[lk], log = get(blockRoot(d2, lk).node, '$0x17c865dc');
+    if (log && log.t === 'a' && log.items.length) { const t = el('table', 'grid'); t.innerHTML = '<tr><th>objective</th><th>done</th></tr>';
+      for (const it of log.items) { const lab = get(it, '$0x4fadc447'), done = get(it, '$0x' + hx(joaat('Completed')));
+        const lit = lab ? d2.literal(get(lab, '$data') || lab) : ''; const tr = el('tr', '', `<td>${esc(hashName(lit) || lit)}</td><td></td>`); if (done) tr.lastChild.append(boolInput(d2, done)); t.append(tr); }
+      p.append(el('h3', '', 'Objective log'), t); } }
+}
+// Before a rebuild: every Vehicles entry's crc is the CRC-32 of its bytes.
+function fixVehicleCrcs() {
+  const k = blockIndex('Vehicles'); if (k < 0 || !STORY.docs[k].dirty) return;
+  const doc = STORY.docs[k], list = get(blockRoot(doc, k).node, '$0x74b31be3'); if (!list || list.t !== 'a') return;
+  for (const it of list.items) {
+    const data = get(get(it, '$0x08ccb621'), '$data'), crc = get(it, '$0x5405a4f4'); if (!crc) continue;
+    const bytes = Uint8Array.from(data ? data.items.map(n => Number(doc.literal(n))) : []);
+    const want = String(SaveCore.crc32(bytes)); if (doc.literal(crc) !== want) doc.set(crc, want);
+  }
 }
 
 // ------------------------------------------------------------------------------------------------- search
@@ -718,6 +801,7 @@ const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
 async function buildOutputs() {
   const changed = CONTS.filter(isDirty);
   const out = new Map(FILES), settingsOnly = new Map();
+  fixVehicleCrcs();
   for (const r of changed) {
     if (r.docs && r.c.jsav) r.docs.forEach((d, k) => { const t = d.result(); JSON.parse(t); r.c.jsav.entries[k].text = t; });
     if (r.docs && !r.c.jsav) r.c.raw = new TextEncoder().encode(r.docs[0].result());

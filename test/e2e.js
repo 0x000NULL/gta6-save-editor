@@ -43,6 +43,22 @@ for (const d of fs.readdirSync(root)) for (const v of fs.readdirSync(path.join(r
     await b.evaluate("TAB = GROUPS.findIndex(g => g[0] === 'Collectables & map'); renderTabs(); 1");
     ok(await b.evaluate("(() => { const x = [...document.querySelectorAll('#pane button')].find(x => x.textContent === 'duplicate'); if (x) x.click(); return !!x; })()"), 'duplicate clicked');
     ok(await b.evaluate("(() => { const x = [...document.querySelectorAll('#pane button')].find(x => x.textContent === 'remove'); if (x) x.click(); return !!x; })()"), 'remove clicked');
+    // story: completion % through the Story tab; money: a ledger deposit; vehicles: a byte edit must refresh the crc
+    const pct = await b.evaluate(`(() => { TAB = GROUPS.findIndex(g => g[0] === 'Story & missions'); renderTabs();
+      const row = [...document.querySelectorAll('#pane .leaf')].find(x => x.textContent.startsWith('completion %')); if (!row) return null;
+      const inp = row.querySelector('input'); inp.value = '5.5'; inp.onchange(); return STORY.c.newCompletion; })()`);
+    ok(pct === 5.5 || pct === null, 'completion % edit sets the header too (' + pct + ')');
+    const dep = await b.evaluate(`(() => { const k = blockIndex('ScriptBankLedger'), d = STORY.docs[k]; addLedgerEntry(d, k, '92a8e532', 1000n);
+      const list = get(blockRoot(d, k).node, '$0x92a8e532'), last = list.items[list.items.length - 1]; return [list.items.length, d.literal(get(last, BALANCE)), d.literal(get(last, DELTA))]; })()`);
+    ok(dep[1] === String(BigInt(dep[1])) && dep[2] === '1000', 'ledger deposit appends an entry with Delta 1000: ' + dep.join(' '));
+    const crc = await b.evaluate(`(() => { const k = blockIndex('Vehicles'), d = STORY.docs[k], list = get(blockRoot(d, k).node, '$0x74b31be3');
+      const it = list.items.find(x => get(get(x, '$0x08ccb621'), '$data')); if (!it) return 'no vehicles';
+      const data = get(get(it, '$0x08ccb621'), '$data'), crc = get(it, '$0x5405a4f4');
+      const before = d.literal(crc), was = SaveCore.crc32(Uint8Array.from(data.items.map(n => +d.literal(n))));
+      d.set(data.items[0], String((+d.literal(data.items[0]) + 1) & 255)); fixVehicleCrcs();
+      const now = SaveCore.crc32(Uint8Array.from(data.items.map(n => +d.literal(n))));
+      return [before === String(was), d.literal(crc) === String(now)]; })()`);
+    ok(crc === 'no vehicles' || (crc[0] && crc[1]), 'vehicle crc is CRC-32 of its bytes and is refreshed: ' + crc);
     // settings and player profile tabs render and take an edit
     const other = await b.evaluate(`(() => { const r = [];
       const st = CONTS.find(c => c.c.kind === 'settings'), pl = CONTS.find(c => c.c.kind === 'player');

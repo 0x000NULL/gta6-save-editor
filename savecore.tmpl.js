@@ -169,6 +169,7 @@ function writeLabel(u, at, s) { u.fill(0, at, at + 0x100); for (let i = 0; i < M
 function buildContainer(c) {
   const hdr = c.b0.slice(0, 0x170);
   if (c.newLabel !== undefined) writeLabel(hdr, 0x28, c.newLabel);
+  if (c.newCompletion !== undefined) new DataView(hdr.buffer, hdr.byteOffset).setFloat32(0x158, c.newCompletion, true);  // load-menu completion %
   let b0;
   if (u32(hdr, 0x0c) & 2) {
     const raw = buildJsav(c.jsav), packed = lz4Compress(raw);
