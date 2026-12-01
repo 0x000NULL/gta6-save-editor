@@ -16,7 +16,7 @@ schema = json.loads(rd('editor-schema.json'))
 page = rd('editor.tmpl.html')
 for k, v in (('/*WBSIGN*/', rd('wbsign.js')), ('/*SAVECORE*/', core), ('/*NAMES*/', js(certain)), ('/*GUESS*/', js(guess)),
              ('/*SCHEMA*/', js(schema)), ('/*NOTES*/', js(notes)),
-             ('/*MISSIONS*/', js(rd('missions.txt').split())), ('/*VEHPARTS*/', rd('vehparts.json'))):
+             ('/*MISSIONS*/', js(rd('missions.txt').split())), ('/*VEHPARTS*/', rd('vehparts.json')), ('/*MISSIONTEXT*/', rd('missiontext.json'))):
     assert page.count(k) == 1, k
     page = page.replace(k, v.replace('</script', '<\\/script'))
 open(sys.argv[1], 'w', newline='\n', encoding='utf-8').write(page)

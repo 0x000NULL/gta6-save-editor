@@ -31,6 +31,9 @@ details.adv>summary{cursor:pointer;padding:4px 0;font-weight:600}
 details.adv>summary .muted{font-weight:400}
 .panel h3:first-child{margin-top:.2em}
 details.files>summary{cursor:pointer}
+table.missions{font-family:system-ui,sans-serif;font-size:13px;width:100%}
+table.missions td.desc{color:var(--muted)}
+table.missions tr.done td{background:var(--edit)}
 #blocks{flex:0 0 300px;max-height:75vh;overflow:auto;border:1px solid var(--line);border-radius:4px}
 #blocks div{padding:3px 8px;cursor:pointer;border-bottom:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
 #blocks div.sel{background:var(--edit)}#blocks div.dirty::after{content:" ✎";color:var(--ok)}
@@ -94,6 +97,7 @@ const SCHEMA = /*SCHEMA*/;   // {s: {struct: [base, size, members]}, b: {block: 
 const NOTES = /*NOTES*/;     // "member" or "block/member" -> what it is
 const VEHPARTS = /*VEHPARTS*/;  // the game's vehicle part catalogue: {slots: {slot: [part ids]}, names}
 const PART_SLOT = {}; for (const [s, ids] of Object.entries(VEHPARTS.slots)) for (const id of ids) PART_SLOT[id] = s;
+const MISSION_TEXT = /*MISSIONTEXT*/;  // joaat(mission id) -> [id, name, description], from the game's English text
 const MISSIONS = /*MISSIONS*/;  // mission ids from the game's story cutscene list (story000/anim/cinematic/animscene/<id>)
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -903,26 +907,37 @@ function renderCompleted(p) {
   const k = blockIndex('ScriptGameCompletion'); if (k < 0) return;
   const doc = STORY.docs[k], list = get(blockRoot(doc, k).node, '$0x7ed0c5af'); if (!list || list.t !== 'a') return;
   const hashOf = it => parseInt(JSON.parse(doc.literal(get(get(it, '$0xea0ddfb4'), '$data'))).slice(2), 16) >>> 0;
-  const done = new Set(list.items.map(hashOf));
-  const t = el('table', 'grid'); t.innerHTML = '<tr><th>mission</th><th>completion type</th></tr>';
-  for (const it of list.items) { const h = hashOf(it), ct = get(it, '$0x56a4ee91'), tr = el('tr', '', `<td>${esc(nameOf(hx(h)) || '#' + hx(h))}</td><td></td>`);
-    if (ct) tr.lastChild.append(inputFor(doc, ct, [0, T.S8, 0])); t.append(tr); }
-  const row = el('div', 'leaf'), sel = el('select', 'v');
-  sel.innerHTML = MISSIONS.filter(m => !done.has(joaat(m))).map(m => `<option>${esc(m)}</option>`).join('');
-  const add = el('button', 's', 'mark completed'); add.type = 'button';
-  add.onclick = () => {
-    const h = joaat(sel.value), entry = `{"$0xea0ddfb4":{"$data":"0x${hx(h)}"},"$0x56a4ee91":1}`;
+  const done = new Map(list.items.map(it => [hx(hashOf(it)), it]));
+  const all = new Set([...Object.keys(MISSION_TEXT), ...done.keys()]);
+  const rows = [...all].map(h => ({ h, t: MISSION_TEXT[h] || ['#' + h, nameOf(h) || 'unknown mission', ''] }))
+    .sort((a, b) => (done.has(b.h) - done.has(a.h)) || a.t[1].localeCompare(b.t[1]));
+  const markDone = h => {
+    const entry = `{"$0xea0ddfb4":{"$data":"0x${h}"},"$0x56a4ee91":1}`, hv = parseInt(h, 16);
     doc.splice((text, root) => {
       const arr = walkPath(root, blockRoot(doc, k).path.concat('$0x7ed0c5af'));
-      const after = arr.items.find(it => s32(parseInt(JSON.parse(text.slice(get(get(it, '$0xea0ddfb4'), '$data').s, get(get(it, '$0xea0ddfb4'), '$data').e)).slice(2), 16)) > s32(h));
+      const after = arr.items.find(it => s32(parseInt(JSON.parse(text.slice(get(get(it, '$0xea0ddfb4'), '$data').s, get(get(it, '$0xea0ddfb4'), '$data').e)).slice(2), 16)) > s32(hv));
       if (after) return text.slice(0, after.s) + entry + ',' + text.slice(after.s);
       const at = arr.e - 1; return text.slice(0, at) + (arr.items.length ? ',' : '') + entry + text.slice(at);
     });
+    bumpCompletion(0.99);
     renderTabs();
   };
-  row.append(sel, add);
-  p.append(el('h3', '', `Completed missions (${list.items.length})`),
-    el('p', 'note', "Mission ids come from the game's story cutscene list. Marking one completed adds it to the completion list; the game loads such a save and keeps the added entries in its own later saves. Whether the mission's unlocks follow is not confirmed, and it does not move the story flow forward."), t, row);
+  const t = el('table', 'grid missions'); t.innerHTML = '<tr><th>mission</th><th>what happens</th><th>status</th></tr>';
+  for (const r of rows) {
+    const tr = el('tr', done.has(r.h) ? 'done' : '', `<td><b>${esc(r.t[1])}</b><br><span class="muted">${esc(r.t[0])}</span></td><td class="desc">${esc(r.t[2])}</td><td></td>`);
+    if (done.has(r.h)) { tr.lastChild.textContent = 'done'; tr.lastChild.className = 'ok'; }
+    else { const b = el('button', 's', 'mark done'); b.type = 'button'; b.dataset.h = r.h; b.onclick = () => markDone(r.h); tr.lastChild.append(b); }
+    t.append(tr);
+  }
+  p.append(el('h3', '', `Missions (${done.size} of ${all.size} done)`),
+    el('p', 'note', "Names and descriptions are the game's own. Marking a mission done adds it to the completed list and raises completion by 0.99%, the same as finishing it; the game keeps both in its later saves (tested in game). It does not move the story to that point, and the mission's own rewards are not added."), t);
+}
+// Raise the completion % (the Stats_2 story stat and the header) by d.
+function bumpCompletion(d) {
+  const sk = blockIndex('Stats_2'); if (sk < 0) return;
+  const sdoc = STORY.docs[sk], r = statRows(sdoc, sk).find(x => x.a === STORY_PCT.a && x.b === STORY_PCT.b && x.c === STORY_PCT.c); if (!r) return;
+  const v = Math.round((Number(sdoc.literal(r.n)) + d) * 100) / 100, lit = numLiteral([0, T.F32, 0], String(v));
+  sdoc.set(r.n, lit); STORY.c.newCompletion = Number(lit);
 }
 // Before a rebuild: every Vehicles entry's crc is the CRC-32 of its bytes.
 function fixVehicleCrcs() {
