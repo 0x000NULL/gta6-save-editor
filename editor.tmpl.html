@@ -6,20 +6,31 @@
 <title>GTA VI save editor (VIctory)</title>
 <meta name="description" content="Edit the game saves VIctory writes, in your browser. Nothing is uploaded.">
 <style>
-:root{--fg:#111;--muted:#6b6b6b;--line:#ddd;--bg:#fff;--hi:#fff3bf;--ok:#0a7a2f;--bad:#b91c1c;--edit:#e8f0fe;--tab:#f3f3f3}
-@media (prefers-color-scheme:dark){:root{--fg:#e6e6e6;--muted:#9a9a9a;--line:#333;--bg:#121212;--hi:#4a3f00;--ok:#4ade80;--bad:#f87171;--edit:#1e2a44;--tab:#1d1d1d}}
+:root{--accent:#2563eb;--fg:#111;--muted:#6b6b6b;--line:#ddd;--bg:#fff;--hi:#fff3bf;--ok:#0a7a2f;--bad:#b91c1c;--edit:#e8f0fe;--tab:#f3f3f3}
+@media (prefers-color-scheme:dark){:root{--accent:#60a5fa;--fg:#e6e6e6;--muted:#9a9a9a;--line:#333;--bg:#121212;--hi:#4a3f00;--ok:#4ade80;--bad:#f87171;--edit:#1e2a44;--tab:#1d1d1d}}
 body{font-family:system-ui,sans-serif;color:var(--fg);background:var(--bg);margin:16px auto;max-width:1200px;padding:0 16px;line-height:1.45}
 h1{font-size:1.5em;margin:.2em 0}h2{font-size:1.15em;margin:1.2em 0 .4em}h3{font-size:1em;margin:1em 0 .3em}
 code,.mono,input.v,textarea,select.v{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:13px}
 .muted{color:var(--muted)}.ok{color:var(--ok)}.bad{color:var(--bad)}
+a{color:var(--accent)}
+#steps.loaded{display:none}
 #drop{border:2px dashed var(--line);padding:18px;border-radius:6px;text-align:center}
 #drop.over{border-color:var(--ok)}
 button{font:inherit;padding:4px 10px;cursor:pointer}
 button.s{padding:0 6px;font-size:12px}
 .row{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
 #tabs{display:flex;flex-wrap:wrap;gap:4px;margin:.6em 0;border-bottom:1px solid var(--line)}
-#tabs button{border:1px solid var(--line);border-bottom:none;background:var(--tab);border-radius:4px 4px 0 0}
-#tabs button.sel{background:var(--edit);font-weight:600}
+#tabs button{border:1px solid var(--line);border-bottom:none;background:var(--tab);color:var(--fg);border-radius:4px 4px 0 0;padding:6px 12px}
+#tabs button.sel{background:var(--edit);font-weight:600;border-color:var(--accent)}
+#bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#bar .grow{flex:1}
+button.primary{background:#2563eb;color:#fff;border:1px solid #2563eb;border-radius:4px;padding:6px 14px;font-weight:600}
+button.primary:disabled{opacity:.5;cursor:default}
+details.adv{border:1px dashed var(--line);border-radius:4px;padding:4px 12px;margin:12px 0}
+details.adv>summary{cursor:pointer;padding:4px 0;font-weight:600}
+details.adv>summary .muted{font-weight:400}
+.panel h3:first-child{margin-top:.2em}
+details.files>summary{cursor:pointer}
 #blocks{flex:0 0 300px;max-height:75vh;overflow:auto;border:1px solid var(--line);border-radius:4px}
 #blocks div{padding:3px 8px;cursor:pointer;border-bottom:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
 #blocks div.sel{background:var(--edit)}#blocks div.dirty::after{content:" ✎";color:var(--ok)}
@@ -48,11 +59,13 @@ table.grid td,table.grid th{border:1px solid var(--line);padding:1px 4px;text-al
 </head>
 <body>
 <h1>GTA VI save editor <span class="muted">(VIctory)</span></h1>
-<p>Edits the saves <a href="/">VIctory</a> keeps for the title's Xbox Series build v1.0.2.1. It runs entirely in this page:
-your save is never uploaded. Every block of the story save is named and every field is typed from the game's own
-save schema, so lists can grow and shrink and new entries get the fields the game expects. Field names in
-<b>bold</b> come from the game; <i>dotted</i> ones were found by dictionary search; the rest show as <code>#hash</code>.</p>
-<ol>
+<p>Edit money, story progress, relationships, ammo, collectables and cars in the saves <a href="/">VIctory</a> keeps
+for the Xbox Series build v1.0.2.1. Everything happens in this page: your save is never uploaded.</p>
+<details><summary class="muted">About the advanced view</summary><p class="note">Every block of the story save is named
+and every field is typed from the game's own save schema, so lists can grow and shrink and new entries get the fields
+the game expects. Field names in <b>bold</b> come from the game; <i>dotted</i> ones were found by dictionary search; the
+rest show as <code>#hash</code>.</p></details>
+<ol id="steps">
 <li>In the game, open the <b>F1</b> menu and pick <b>EXPORT SAVE</b>. It writes a zip into <code>Saves</code> beside <code>game_scarlett_master.exe</code>.</li>
 <li>Open that zip here (or drop the <code>saves</code> folder from <code>%LOCALAPPDATA%\victory\data\7952987A</code>), edit, and press <b>Download edited save</b>.</li>
 <li>Put the downloaded zip into <code>Saves</code>, then <b>F1 › IMPORT SAVE</b> and pick it. VIctory backs up the current save first and puts the import in place at the next start.</li>
@@ -62,11 +75,11 @@ save schema, so lists can grow and shrink and new entries get the fields the gam
 <label><button type="button" onclick="dirIn.click()">open a folder</button><input id="dirIn" type="file" webkitdirectory hidden></label></div>
 <p id="status" class="muted"></p>
 <div id="app" hidden>
-  <h2>Save containers</h2><div id="conts"></div>
+  <div id="bar"><b id="barname"></b><span id="dlmsg" class="muted">no changes yet</span><span class="grow"></span>
+    <button id="dl" type="button" class="primary" disabled>Download edited save</button></div>
+  <details class="files"><summary>Save files and their load-menu labels</summary><div id="conts"></div></details>
   <div id="tabs"></div>
   <div id="pane"></div>
-  <h2>Save</h2>
-  <p><button id="dl" type="button">Download edited save</button> <span id="dlmsg" class="muted"></span></p>
 </div>
 <script>
 /*WBSIGN*/
@@ -473,13 +486,17 @@ function load(files) {
     CONTS.push(rec);
   }
   STORY = CONTS.find(r => r.c.kind === 'story') || null;
-  renderConts(); renderTabs(); $('app').hidden = false;
+  $('barname').textContent = STORY ? (STORY.c.label || STORY.name.split('~')[0]) : 'save';
+  renderConts(); renderTabs(); $('app').hidden = false; $('steps').classList.add('loaded'); refreshDirty();
   status(`Loaded ${CONTS.length} container(s). Nothing has left this page.`, 'ok');
 }
 const isDirty = r => (r.docs && r.docs.some(d => d.dirty)) || (r.words && r.words.some((w, i) => w !== r.words0[i])) || (r.c.newLabel !== undefined && r.c.newLabel !== r.c.label);
 function refreshDirty() {
   document.querySelectorAll('#blocks div[data-k]').forEach(e => e.classList.toggle('dirty', STORY.docs[+e.dataset.k].dirty));
-  $('dlmsg').textContent = CONTS.some(isDirty) ? 'unsaved changes' : '';
+  const n = STORY ? STORY.docs.filter(d => d.dirty).length : 0, other = CONTS.filter(r => r !== STORY && isDirty(r)).length;
+  const any = CONTS.some(isDirty);
+  $('dlmsg').textContent = any ? `unsaved changes in ${n + other} part${n + other === 1 ? '' : 's'} of the save` : 'no changes yet';
+  $('dlmsg').className = any ? 'ok' : 'muted'; $('dl').disabled = !any;
 }
 function renderConts() {
   const box = $('conts'); box.innerHTML = '';
@@ -508,6 +525,7 @@ const GROUPS = [
   ['Phone & media', 'texts, social media, calls, radio, podcasts', ['ScriptTextMessage', 'ScriptSocialMedia', 'ScriptCellphoneComms', 'ScriptCellphoneSim', 'ScriptCellphoneDynamicMessage', 'ScriptCellphoneGallery', 'ScriptNewsApp', 'ScriptPodcastEpisode', 'ScriptMediaDisplay', 'InGameMedia', 'RadioStations', 'ScriptRadioFlow', 'Audio', 'AIDialogue', 'Camera']],
 ];
 let TAB = 0;
+const RAW_OPEN = new Set();   // tabs whose advanced section is open
 function renderTabs() {
   const tabs = $('tabs'); tabs.innerHTML = '';
   const extra = CONTS.filter(r => !r.c.jsav);
@@ -545,7 +563,15 @@ function renderWords(pane, r) {
 function renderGroup(pane, [title, about, names]) {
   pane.append(el('p', 'muted', esc(about)));
   const special = { Stats: renderStats, Inventory: renderInventory, Characters: renderCharacters, 'Money & business': renderMoney, 'Story & missions': renderStory, Vehicles: renderVehicles };
-  if (special[title]) special[title](pane);
+  let into = pane;
+  if (special[title]) {
+    special[title](pane);
+    const adv = el('details', 'adv'), present = names.filter(n => blockIndex(n) >= 0);
+    adv.append(el('summary', '', `Advanced: every field of this tab <span class="muted">(${present.length} save blocks, shown as the game stores them)</span>`));
+    pane.append(adv);
+    if (!RAW_OPEN.has(title)) { adv.ontoggle = () => { if (adv.open) { RAW_OPEN.add(title); renderTabs(); } }; return; }
+    adv.open = true; adv.ontoggle = () => { if (!adv.open) RAW_OPEN.delete(title); }; into = adv;
+  }
   for (const n of names) {
     const k = blockIndex(n); if (k < 0) continue;
     const p = el('div', 'panel'); const h = el('h3', '', `${keyHtml(hx(STORY.c.jsav.entries[k].hash))} <span class="muted">${STORY.docs[k].text.length.toLocaleString()} B</span> `);
@@ -557,7 +583,7 @@ function renderGroup(pane, [title, about, names]) {
     const big = STORY.docs[k].text.length > 60000 && title !== 'All blocks';
     if (big) { const b = el('button', '', 'show this block (large)'); b.type = 'button'; b.onclick = () => { holder.innerHTML = ''; renderBlock(holder, k, { depth: 1 }); }; holder.append(b); }
     else renderBlock(holder, k);
-    pane.append(p);
+    into.append(p);
   }
 }
 function rawEditor(p, k) {
@@ -781,11 +807,12 @@ function vehChunks(bytes) {
   return o === bytes.length - 12 ? out : null;
 }
 // Vehicle model name hashes seen in saves (joaat of the model name).
-const VEH_MODELS = { [joaat('ganado')]: 'ganado' };
+// Display names from the game's English text table (key = joaat of the model name).
+const VEH_MODELS = { [joaat('ganado')]: "'70 Ganado" };
 function renderVehicles(pane) {
   const k = blockIndex('Vehicles'); if (k < 0) return;
   const doc = STORY.docs[k], p = el('div', 'panel'); pane.append(p);
-  p.innerHTML = '<h3>Owned vehicles</h3><p class="note">Decoded from each vehicle\'s blob: the model (a name hash in chunk 1\'s header), plate, parked position and body damage (chunk 2 holds the deformation points; repair empties it). Colours and mods are chunk 1\'s body: a count, then that many 4-byte part ids, each a part of the game\'s catalogue (26,366 parts in 626 slots); the parts list under the table swaps one for another of its slot. The look code column moves a car\'s whole model and parts to another car or save. The blob\'s CRC is refreshed on save. Copy or remove whole vehicles in the Vehicles block below.</p>';
+  p.innerHTML = '<h3>Owned vehicles</h3><p class="note">Change a car\'s plate or where it is parked, repair body damage, or swap its parts and paint in the parts list under the table. To move a car\'s whole look (model, paint and parts) to another car or save, copy its look code and paste it into the other car\'s look code box.</p>';
   const list = get(blockRoot(doc, k).node, '$0x74b31be3');
   if (!list || list.t !== 'a' || !list.items.length) { p.append(el('p', 'muted', 'No vehicles in this save.')); return; }
   const t = el('table', 'grid'); t.innerHTML = '<tr><th>save key</th><th>model</th><th>plate</th><th>x</th><th>y</th><th>z</th><th>body</th><th>look code</th></tr>';

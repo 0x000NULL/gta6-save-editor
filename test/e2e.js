@@ -36,7 +36,8 @@ for (const d of fs.readdirSync(root)) for (const v of fs.readdirSync(path.join(r
     ok(unknownKeys[0] === 0, `every key in the save matches its schema member (${unknownKeys[0]} unmatched ${unknownKeys[1].join(' ')})`);
     const badDefaults = await b.evaluate("Object.keys(SCHEMA.s).filter(s => { try { JSON.parse(structDefault(s, false)); return false; } catch { return true; } })");
     ok(badDefaults.length === 0, 'the default object of every struct is valid JSON ' + badDefaults.slice(0, 5));
-    await b.evaluate("TAB = GROUPS.findIndex(g => g[0] === 'Vehicles'); renderTabs(); 1");
+    ok(await b.evaluate("(() => { TAB = GROUPS.findIndex(g => g[0] === 'Vehicles'); RAW_OPEN.clear(); renderTabs(); return !document.querySelector('#pane details.adv[open]') && $('dl').disabled; })()"), 'advanced view starts folded and download starts disabled');
+    await b.evaluate("RAW_OPEN.add('Vehicles'); renderTabs(); 1");
     const added = await b.evaluate("(() => { let n = 0; for (let i = 0; i < 6; i++) { const btn = [...document.querySelectorAll('#pane button')].filter(x => x.textContent === 'add')[i]; if (!btn) break; btn.click(); n++; } return n; })()");
     ok(added > 0, `clicked ${added} add buttons in Vehicles`);
     await b.evaluate("(() => { const k = blockIndex('PlayerCharacter'), d = STORY.docs[k], br = blockRoot(d, k); d.set(get(br.node, '$0x4dd72bd6'), '55'); return 1; })()");
