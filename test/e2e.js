@@ -86,7 +86,16 @@ for (const d of fs.readdirSync(root)) for (const v of fs.readdirSync(path.join(r
       const after = blob(), ch = vehChunks(after);
       const bad = [...document.querySelectorAll('#pane input')].find(x => /^01000000/.test(x.value)); bad.value = 'zz'; bad.onchange();
       return [!!ch && after.length === before.length - 4 && ch[1].size === size && ch[7].size === 8, bad.classList.contains('badv')]; })()`);
-    ok(look === 'no vehicles' || (look[0] && look[1]), 'look code pastes a part list and rejects junk: ' + look);
+    const part = await b.evaluate(`(() => { TAB = GROUPS.findIndex(g => g[0] === 'Vehicles'); renderTabs();
+      const sels = [...document.querySelectorAll('#pane details select')]; if (!sels.length) return 'no parts';
+      const sel = sels.find(s => s.options.length > 1), was = sel.value, row = +sel.closest('tr').firstChild.textContent;
+      sel.value = [...sel.options].find(o => o.value !== was).value; sel.onchange();
+      const k = blockIndex('Vehicles'), d = STORY.docs[k], it = get(blockRoot(d, k).node, '$0x74b31be3').items.find(x => get(get(x, '$0x08ccb621'), '$data'));
+      const by = Uint8Array.from(get(get(it, '$0x08ccb621'), '$data').items.map(n => +d.literal(n))), ch = vehChunks(by), at = ch[1].data + 4 + 4 * row;
+      const now = new DataView(by.buffer).getUint32(at, true).toString(16).padStart(8, '0');
+      return [sels.length, now === sel.value && now !== was && PART_SLOT[now] === PART_SLOT[was]]; })()`);
+    ok(part === 'no parts' || part[1], 'part picker swaps a part for one of the same slot: ' + part);
+    ok(look === 'no vehicles' || (look[0] && look[1]),'look code pastes a part list and rejects junk: ' + look);
     ok(repair[0] === 'no damage' || repair[0] === true,'body repair empties chunk 2 and keeps the blob valid; model: ' + repair);
     const cash = await b.evaluate(`(() => { const c = cashEntries(); if (!c.length) return 'no cash';
       const w = c.find(e => e.label === 'wallet'); if (!w) return 'no wallet'; const old = w.doc.literal(w.n); setCash(w, String(BigInt(old) + 10000n));

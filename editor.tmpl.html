@@ -79,6 +79,8 @@ const NAMES = /*NAMES*/;     // hash -> name the game itself holds
 const GUESS = /*GUESS*/;     // hash -> name found by dictionary search (likely, not proven)
 const SCHEMA = /*SCHEMA*/;   // {s: {struct: [base, size, members]}, b: {block: struct}}; member = [hash, type, sub, extra, count]
 const NOTES = /*NOTES*/;     // "member" or "block/member" -> what it is
+const VEHPARTS = /*VEHPARTS*/;  // the game's vehicle part catalogue: {slots: {slot: [part ids]}, names}
+const PART_SLOT = {}; for (const [s, ids] of Object.entries(VEHPARTS.slots)) for (const id of ids) PART_SLOT[id] = s;
 const MISSIONS = /*MISSIONS*/;  // mission ids from the game's story cutscene list (story000/anim/cinematic/animscene/<id>)
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -783,7 +785,7 @@ const VEH_MODELS = { [joaat('ganado')]: 'ganado' };
 function renderVehicles(pane) {
   const k = blockIndex('Vehicles'); if (k < 0) return;
   const doc = STORY.docs[k], p = el('div', 'panel'); pane.append(p);
-  p.innerHTML = '<h3>Owned vehicles</h3><p class="note">Decoded from each vehicle\'s blob: the model (a name hash in chunk 1\'s header), plate, parked position and body damage (chunk 2 holds the deformation points; repair empties it). Colours and mods are chunk 1\'s body: a count, then that many 4-byte part ids (140 on a stock ganado; modding replaced 25 and added 18). Which id is which part is not decoded, but the look code column moves a car\'s whole model and parts to another car or save. The blob\'s CRC is refreshed on save. Copy or remove whole vehicles in the Vehicles block below.</p>';
+  p.innerHTML = '<h3>Owned vehicles</h3><p class="note">Decoded from each vehicle\'s blob: the model (a name hash in chunk 1\'s header), plate, parked position and body damage (chunk 2 holds the deformation points; repair empties it). Colours and mods are chunk 1\'s body: a count, then that many 4-byte part ids, each a part of the game\'s catalogue (26,366 parts in 626 slots); the parts list under the table swaps one for another of its slot. The look code column moves a car\'s whole model and parts to another car or save. The blob\'s CRC is refreshed on save. Copy or remove whole vehicles in the Vehicles block below.</p>';
   const list = get(blockRoot(doc, k).node, '$0x74b31be3');
   if (!list || list.t !== 'a' || !list.items.length) { p.append(el('p', 'muted', 'No vehicles in this save.')); return; }
   const t = el('table', 'grid'); t.innerHTML = '<tr><th>save key</th><th>model</th><th>plate</th><th>x</th><th>y</th><th>z</th><th>body</th><th>look code</th></tr>';
@@ -843,6 +845,29 @@ function renderVehicles(pane) {
     }
   });
   p.append(t);
+  list.items.forEach((it, idx) => renderParts(p, doc, k, it, idx));
+}
+// A car's look is chunk 1's body: u32 count, then that many u32 part ids (joaat of drawable names). Each id belongs to a
+// slot in the game's catalogue; swapping one for another id of the same slot changes that part.
+function renderParts(p, doc, k, it, idx) {
+  const data = get(get(it, '$0x08ccb621'), '$data'); if (!data) return;
+  const nodes = data.items, bytes = Uint8Array.from(nodes.map(n => +doc.literal(n))), ch = vehChunks(bytes); if (!ch || !ch[1]) return;
+  const u32 = o => (bytes[o] | bytes[o + 1] << 8 | bytes[o + 2] << 16 | bytes[o + 3] << 24) >>> 0, base = ch[1].data, cnt = u32(base);
+  if (4 + 4 * cnt !== ch[1].size) return;
+  const det = el('details', ''), sum = el('summary', '', `Parts of vehicle ${esc(doc.literal(get(it, '$0x1b60404d')))} (${cnt})`); det.append(sum);
+  det.append(el('p', 'note', "Each part sits in a slot of the game's part catalogue; pick another part of the same slot to swap it. Slots and parts are shown by hash where the name is not known; paint is in the slots with 420, 250 and 84 options. Part swaps have not been tested in game yet: keep VIctory's backup."));
+  const t = el('table', 'grid'); t.innerHTML = '<tr><th>#</th><th>slot</th><th>part</th></tr>';
+  const nm = h => VEHPARTS.names[h] || '#' + h;
+  for (let i = 0; i < cnt; i++) {
+    const at = base + 4 + 4 * i, id = hx(u32(at)), slot = PART_SLOT[id], tr = el('tr', '', `<td>${i}</td><td></td><td></td>`);
+    if (!slot) { tr.children[1].textContent = 'not in catalogue'; tr.children[2].textContent = nm(id); t.append(tr); continue; }
+    const opts = VEHPARTS.slots[slot]; tr.children[1].textContent = `${nm(slot)} (${opts.length})`;
+    const sel = el('select', 'v'); sel.innerHTML = opts.map((o, j) => `<option value="${o}"${o === id ? ' selected' : ''}>${j + 1}: ${esc(nm(o))}</option>`).join('');
+    sel.onchange = () => { const v = parseInt(sel.value, 16);
+      [v & 255, v >> 8 & 255, v >> 16 & 255, v >>> 24].forEach((b, j) => { if (+doc.literal(nodes[at + j]) !== b) doc.set(nodes[at + j], String(b)); }); };
+    tr.children[2].append(sel); t.append(tr);
+  }
+  det.append(t); p.append(det);
 }
 // ScriptGameCompletion: one entry per completed mission, {"$0xea0ddfb4":{"$data":"0x<joaat(mission id)>"},
 // CompletionType}, kept sorted by the hash as a signed 32-bit number.
