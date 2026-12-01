@@ -783,7 +783,7 @@ const VEH_MODELS = { [joaat('ganado')]: 'ganado' };
 function renderVehicles(pane) {
   const k = blockIndex('Vehicles'); if (k < 0) return;
   const doc = STORY.docs[k], p = el('div', 'panel'); pane.append(p);
-  p.innerHTML = '<h3>Owned vehicles</h3><p class="note">Decoded from each vehicle\'s blob: the model (a name hash in chunk 1\'s header), plate, parked position and body damage (chunk 2 holds the deformation points; repair empties it). Colours and mods sit in chunk 1\'s bit-packed body and are not decoded. The blob\'s CRC is refreshed on save. Copy or remove whole vehicles in the Vehicles block below.</p>';
+  p.innerHTML = '<h3>Owned vehicles</h3><p class="note">Decoded from each vehicle\'s blob: the model (a name hash in chunk 1\'s header), plate, parked position and body damage (chunk 2 holds the deformation points; repair empties it). Colours and mods are chunk 1\'s body: a count, then that many 4-byte part ids (140 on a stock ganado; modding replaced 25 and added 18). Which id is which part is not decoded. The blob\'s CRC is refreshed on save. Copy or remove whole vehicles in the Vehicles block below.</p>';
   const list = get(blockRoot(doc, k).node, '$0x74b31be3');
   if (!list || list.t !== 'a' || !list.items.length) { p.append(el('p', 'muted', 'No vehicles in this save.')); return; }
   const t = el('table', 'grid'); t.innerHTML = '<tr><th>save key</th><th>model</th><th>plate</th><th>x</th><th>y</th><th>z</th><th>body</th></tr>';
