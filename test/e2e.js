@@ -66,6 +66,14 @@ for (const d of fs.readdirSync(root)) for (const v of fs.readdirSync(path.join(r
       const by = Uint8Array.from(get(get(it, '$0x08ccb621'), '$data').items.map(n => +d.literal(n))), c = vehChunks(by)[7];
       return [was, String.fromCharCode(...by.slice(c.data, c.data + 8)).replace(/\0+$/, '')]; })()`);
     ok(plate === 'no vehicles' || plate[1] === 'VICE001', 'plate edit writes the blob: ' + plate);
+    const repair = await b.evaluate(`(() => { TAB = GROUPS.findIndex(g => g[0] === 'Vehicles'); renderTabs();
+      const model = document.querySelector('#pane table.grid tr:nth-child(2) td:nth-child(2)'), model0 = model ? model.textContent : '';
+      const btn = [...document.querySelectorAll('#pane button')].find(x => /^repair/.test(x.textContent)); if (!btn) return ['no damage', model0];
+      btn.onclick();
+      const k = blockIndex('Vehicles'), d = STORY.docs[k], it = get(blockRoot(d, k).node, '$0x74b31be3').items.find(x => get(get(x, '$0x08ccb621'), '$data'));
+      const by = Uint8Array.from(get(get(it, '$0x08ccb621'), '$data').items.map(n => +d.literal(n))), ch = vehChunks(by);
+      return [ch && ch[2].size === 16 && by[ch[2].data + 4] === 0 && new DataView(by.buffer).getUint32(0, true) === by.length && ch[7].size === 8, model0]; })()`);
+    ok(repair[0] === 'no damage' || repair[0] === true, 'body repair empties chunk 2 and keeps the blob valid; model: ' + repair);
     const cash = await b.evaluate(`(() => { const c = cashEntries(); if (!c.length) return 'no cash';
       const w = c.find(e => e.label === 'wallet'); if (!w) return 'no wallet'; const old = w.doc.literal(w.n); setCash(w, String(BigInt(old) + 10000n));
       const sk = blockIndex('Stats_2'), st = statRows(STORY.docs[sk], sk).filter(r => r.a === 0x6cd9e9f2).map(r => STORY.docs[sk].literal(r.n));

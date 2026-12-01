@@ -778,24 +778,28 @@ function vehChunks(bytes) {
   }
   return o === bytes.length - 12 ? out : null;
 }
+// Vehicle model name hashes seen in saves (joaat of the model name).
+const VEH_MODELS = { [joaat('ganado')]: 'ganado' };
 function renderVehicles(pane) {
   const k = blockIndex('Vehicles'); if (k < 0) return;
   const doc = STORY.docs[k], p = el('div', 'panel'); pane.append(p);
-  p.innerHTML = '<h3>Owned vehicles</h3><p class="note">Plate and parked position are decoded from each vehicle\'s blob; the rest of it (model, colours, mods) is bit-packed and not decoded. The blob\'s CRC is refreshed on save. Copy or remove whole vehicles in the Vehicles block below.</p>';
+  p.innerHTML = '<h3>Owned vehicles</h3><p class="note">Decoded from each vehicle\'s blob: the model (a name hash in chunk 1\'s header), plate, parked position and body damage (chunk 2 holds the deformation points; repair empties it). Colours and mods sit in chunk 1\'s bit-packed body and are not decoded. The blob\'s CRC is refreshed on save. Copy or remove whole vehicles in the Vehicles block below.</p>';
   const list = get(blockRoot(doc, k).node, '$0x74b31be3');
   if (!list || list.t !== 'a' || !list.items.length) { p.append(el('p', 'muted', 'No vehicles in this save.')); return; }
-  const t = el('table', 'grid'); t.innerHTML = '<tr><th>save key</th><th>plate</th><th>x</th><th>y</th><th>z</th></tr>';
-  list.items.forEach(it => {
+  const t = el('table', 'grid'); t.innerHTML = '<tr><th>save key</th><th>model</th><th>plate</th><th>x</th><th>y</th><th>z</th><th>body</th></tr>';
+  list.items.forEach((it, idx) => {
     const data = get(get(it, '$0x08ccb621'), '$data'); if (!data) return;
     const nodes = data.items, bytes = () => Uint8Array.from(nodes.map(n => +doc.literal(n)));
-    const ch = vehChunks(bytes()), tr = el('tr', '', `<td>${esc(doc.literal(get(it, '$0x1b60404d')))}</td><td></td><td></td><td></td><td></td>`);
-    t.append(tr); if (!ch) { tr.children[1].textContent = 'unknown layout'; return; }
+    const ch = vehChunks(bytes()), tr = el('tr', '', `<td>${esc(doc.literal(get(it, '$0x1b60404d')))}</td><td></td><td></td><td></td><td></td><td></td><td></td>`);
+    t.append(tr); if (!ch) { tr.children[2].textContent = 'unknown layout'; return; }
+    if (ch[1]) { const b = bytes(), at = ch[1].data - 18, mh = (b[at] | b[at + 1] << 8 | b[at + 2] << 16 | b[at + 3] << 24) >>> 0;
+      tr.children[1].textContent = VEH_MODELS[mh] || '#' + hx(mh); }
     const setBytes = (at, arr) => arr.forEach((v, i) => { if (+doc.literal(nodes[at + i]) !== v) doc.set(nodes[at + i], String(v)); });
     if (ch[7] && ch[7].size === 8) {
       const plate = el('input', 'v'); plate.maxLength = 8; plate.value = String.fromCharCode(...bytes().slice(ch[7].data, ch[7].data + 8)).replace(/\0+$/, '');
       plate.onchange = () => { const s = plate.value.toUpperCase(); if (!/^[ -~]{0,8}$/.test(s)) { plate.classList.add('badv'); plate.title = 'up to 8 plain characters'; return; }
         plate.classList.remove('badv'); plate.value = s; setBytes(ch[7].data, [...s.padEnd(8, '\0')].map(c => c.charCodeAt(0))); };
-      tr.children[1].append(plate);
+      tr.children[2].append(plate);
     }
     if (ch[5] && ch[5].size >= 24) {
       const dv = () => new DataView(bytes().buffer);
@@ -803,7 +807,22 @@ function renderVehicles(pane) {
         inp.value = dv().getFloat32(at, true).toFixed(3);
         inp.onchange = () => { const x = Number(inp.value); if (!Number.isFinite(x)) { inp.classList.add('badv'); return; } inp.classList.remove('badv');
           const b = new Uint8Array(4); new DataView(b.buffer).setFloat32(0, x, true); setBytes(at, [...b]); };
-        tr.children[2 + i].append(inp); });
+        tr.children[3 + i].append(inp); });
+    }
+    if (ch[2] && ch[2].size >= 8) {
+      const b = bytes(), n = (b[ch[2].data + 4] | b[ch[2].data + 5] << 8) >>> 0;
+      if (!n) tr.children[6].textContent = 'undamaged';
+      else { const fix = el('button', 's', `repair (${n} dents)`); fix.type = 'button';
+        fix.onclick = () => { doc.splice((text, root) => {
+          const arr = get(get(walkPath(root, blockRoot(doc, k).path.concat('$0x74b31be3')).items[idx], '$0x08ccb621'), '$data');
+          const cur = text.slice(arr.s + 1, arr.e - 1).split(',').map(Number), c2 = vehChunks(Uint8Array.from(cur))[2], head = c2.data - 12;
+          // the undamaged form seen in saves: 16 bytes, first u32 16, no points
+          const empty = [2, 0, 0, 0, 16, 0, 0, 0, ...cur.slice(c2.data - 4, c2.data), 16, ...Array(15).fill(0)];
+          const nb = [...cur.slice(0, head), ...empty, ...cur.slice(c2.data + c2.size)];
+          nb.splice(0, 4, nb.length & 255, nb.length >> 8 & 255, nb.length >> 16 & 255, nb.length >>> 24);
+          return text.slice(0, arr.s) + '[' + nb.join(',') + ']' + text.slice(arr.e);
+        }); renderTabs(); };
+        tr.children[6].append(fix); }
     }
   });
   p.append(t);
