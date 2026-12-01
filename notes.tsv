@@ -1,7 +1,7 @@
 # key<TAB>note. key = block hash, member hash, or block/member. Read by mkeditor.py into the page.
 # "(guess)" marks a reading from values and context, not from the game's names.
 22a87829	Jason and Lucia: attribute sets and the relationship values between them.
-22a87829/ab1347a3	relationship score (36 in the prologue)
+22a87829/ab1347a3	relationship score (36 in the prologue; an edit to 80 was kept by the game, tested 2026-12-01)
 22a87829/4dd72bd6	relationship towards Jason
 22a87829/3ad16e12	relationship towards Lucia
 22a87829/650b110b	relationship level (tier)
@@ -13,7 +13,7 @@ e528fe31/0c928991	where the player stands when the save loads
 e528fe31/4802abf7	100.0 in the prologue: health (guess)
 e528fe31/0834e1d0	130.0 in the prologue: heading in degrees (guess)
 765fb4e3	Small global values and player flags. (Not the clock: between the prologue and chapter 1 these went 11->8, 28->0, 20->21.)
-d3f59a5e	Inventories, each a set of parallel item lists (guid, slot, item hash, category, quantity). Cash is item 0x7c407083 in category 0xf8248dc6: the wallet in inventory c0000003, the bank (house stash, capped at $20,000 by the game) in c0000002 (confirmed in game 2026-11-30).
+d3f59a5e	Inventories, each a set of parallel item lists (guid, slot, item hash, category, quantity). Cash is item 0x7c407083 in category 0xf8248dc6: the wallet in inventory c0000003, the bank (house stash, capped at $20,000 by the game) in c0000002 (confirmed in game 2026-11-30). Quantities are capped on load: pistol ammo set to 250 came back as 100.
 0635cbd9	Every tracked stat. A stat is metric.subject at a scope; the three name tables are in this block.
 6296c122	Bank account transaction history (Delta, running Balance). It does not set the HUD's money: cash is an item in Inventory_2.
 6296c122/92a8e532	ledger entries (account 1)
@@ -25,7 +25,7 @@ dee848ca	Businesses: per business Status, robbed and cooldown times, tasks and t
 7e56d644	Owned vehicles, each a compressed binary blob. id is the vehicle's save key (the same number is the item's SaveKeys entry in Inventory_2); crc is the CRC-32 of bytes, which the editor refreshes on save. The blob's contents are not decoded: copy or remove whole vehicles, do not hand-edit bytes.
 39f9d084	Personal vehicles the scripts track: impound state, model, last position, mods and owner.
 4bd07eca	Vehicle summoning state.
-e4fcc5fa	Collectibles picked up: one entry per item (hash, key, stateFlags).
+e4fcc5fa	Collectibles: every collectible in the world with its stateFlags; 0 = not found, 1 = found. Setting 1 on five unique ones was kept by the game and raised the in-game found count by 3 (tested 2026-12-01; two of the five are not in that count).
 dbf71c51	Discoverables per character: name hashes with flags.
 940e954d	Discovered places and things.
 00894282	Stunt jumps.
