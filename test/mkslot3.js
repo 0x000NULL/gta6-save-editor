@@ -3,9 +3,10 @@
 // header's save point (+0x154) and completion (+0x158) come from the donor. Written as a new slot.
 global.WBSIGN = require('../wbsign.js');
 const fs = require('fs'), path = require('path'), C = require('../savecore.js');
-const [src, donor, slot, label, out] = process.argv.slice(2);
+const [src, donor, slot, label, out, takeStats] = process.argv.slice(2);
 const KEEP = new Set([0xd3f59a5e /* Inventory_2 */, 0x7e56d644 /* Vehicles */, 0x72194fcc /* Garages */, 0x39f9d084 /* ScriptVehicleTracking */,
   0x0635cbd9 /* Stats_2 */, 0x6296c122 /* ScriptBankLedger */]);
+if (takeStats === 'stats') KEEP.delete(0x0635cbd9);   // test 4: the stats come from the donor too
 const rd = d => C.openContainer(new Uint8Array(fs.readFileSync(path.join(d, '0'))), new Uint8Array(fs.readFileSync(path.join(d, '1'))));
 const c = rd(src), d = rd(donor);
 if (c.jsav.entries.length !== d.jsav.entries.length) throw new Error('block lists differ');
