@@ -783,14 +783,14 @@ const VEH_MODELS = { [joaat('ganado')]: 'ganado' };
 function renderVehicles(pane) {
   const k = blockIndex('Vehicles'); if (k < 0) return;
   const doc = STORY.docs[k], p = el('div', 'panel'); pane.append(p);
-  p.innerHTML = '<h3>Owned vehicles</h3><p class="note">Decoded from each vehicle\'s blob: the model (a name hash in chunk 1\'s header), plate, parked position and body damage (chunk 2 holds the deformation points; repair empties it). Colours and mods are chunk 1\'s body: a count, then that many 4-byte part ids (140 on a stock ganado; modding replaced 25 and added 18). Which id is which part is not decoded. The blob\'s CRC is refreshed on save. Copy or remove whole vehicles in the Vehicles block below.</p>';
+  p.innerHTML = '<h3>Owned vehicles</h3><p class="note">Decoded from each vehicle\'s blob: the model (a name hash in chunk 1\'s header), plate, parked position and body damage (chunk 2 holds the deformation points; repair empties it). Colours and mods are chunk 1\'s body: a count, then that many 4-byte part ids (140 on a stock ganado; modding replaced 25 and added 18). Which id is which part is not decoded, but the look code column moves a car\'s whole model and parts to another car or save. The blob\'s CRC is refreshed on save. Copy or remove whole vehicles in the Vehicles block below.</p>';
   const list = get(blockRoot(doc, k).node, '$0x74b31be3');
   if (!list || list.t !== 'a' || !list.items.length) { p.append(el('p', 'muted', 'No vehicles in this save.')); return; }
-  const t = el('table', 'grid'); t.innerHTML = '<tr><th>save key</th><th>model</th><th>plate</th><th>x</th><th>y</th><th>z</th><th>body</th></tr>';
+  const t = el('table', 'grid'); t.innerHTML = '<tr><th>save key</th><th>model</th><th>plate</th><th>x</th><th>y</th><th>z</th><th>body</th><th>look code</th></tr>';
   list.items.forEach((it, idx) => {
     const data = get(get(it, '$0x08ccb621'), '$data'); if (!data) return;
     const nodes = data.items, bytes = () => Uint8Array.from(nodes.map(n => +doc.literal(n)));
-    const ch = vehChunks(bytes()), tr = el('tr', '', `<td>${esc(doc.literal(get(it, '$0x1b60404d')))}</td><td></td><td></td><td></td><td></td><td></td><td></td>`);
+    const ch = vehChunks(bytes()), tr = el('tr', '', `<td>${esc(doc.literal(get(it, '$0x1b60404d')))}</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>`);
     t.append(tr); if (!ch) { tr.children[2].textContent = 'unknown layout'; return; }
     if (ch[1]) { const b = bytes(), at = ch[1].data - 18, mh = (b[at] | b[at + 1] << 8 | b[at + 2] << 16 | b[at + 3] << 24) >>> 0;
       tr.children[1].textContent = VEH_MODELS[mh] || '#' + hx(mh); }
@@ -823,6 +823,23 @@ function renderVehicles(pane) {
           return text.slice(0, arr.s) + '[' + nb.join(',') + ']' + text.slice(arr.e);
         }); renderTabs(); };
         tr.children[6].append(fix); }
+    }
+    if (ch[1]) {   // look code: chunk 1 whole (header with the model hash, size, flag, part list) as hex
+      const b = bytes(), from = ch[1].data - 26, code = [...b.slice(from, ch[1].data + ch[1].size)].map(x => x.toString(16).padStart(2, '0')).join('');
+      const inp = el('input', 'v'); inp.style.width = '16ch'; inp.value = code; inp.title = 'Copy this to move the car\'s model and parts to another car, or paste another car\'s code here';
+      inp.onchange = () => {
+        const h = inp.value.trim().toLowerCase(), nb = /^([0-9a-f]{2})+$/.test(h) ? h.match(/../g).map(x => parseInt(x, 16)) : null;
+        const ok = nb && nb.length >= 34 && nb[0] === 1 && (nb[18] | nb[19] << 8 | nb[20] << 16 | nb[21] << 24) === nb.length - 26;
+        if (!ok) { inp.classList.add('badv'); inp.title = 'not a look code from this editor'; return; }
+        doc.splice((text, root) => {
+          const arr = get(get(walkPath(root, blockRoot(doc, k).path.concat('$0x74b31be3')).items[idx], '$0x08ccb621'), '$data');
+          const cur = text.slice(arr.s + 1, arr.e - 1).split(',').map(Number), c1 = vehChunks(Uint8Array.from(cur))[1];
+          const out = [...cur.slice(0, c1.data - 26), ...nb, ...cur.slice(c1.data + c1.size)];
+          out.splice(0, 4, out.length & 255, out.length >> 8 & 255, out.length >> 16 & 255, out.length >>> 24);
+          if (!vehChunks(Uint8Array.from(out))) throw new Error('look code gives an invalid blob');
+          return text.slice(0, arr.s) + '[' + out.join(',') + ']' + text.slice(arr.e);
+        }); renderTabs(); };
+      tr.children[7].append(inp);
     }
   });
   p.append(t);

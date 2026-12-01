@@ -73,7 +73,21 @@ for (const d of fs.readdirSync(root)) for (const v of fs.readdirSync(path.join(r
       const k = blockIndex('Vehicles'), d = STORY.docs[k], it = get(blockRoot(d, k).node, '$0x74b31be3').items.find(x => get(get(x, '$0x08ccb621'), '$data'));
       const by = Uint8Array.from(get(get(it, '$0x08ccb621'), '$data').items.map(n => +d.literal(n))), ch = vehChunks(by);
       return [ch && ch[2].size === 16 && by[ch[2].data + 4] === 0 && new DataView(by.buffer).getUint32(0, true) === by.length && ch[7].size === 8, model0]; })()`);
-    ok(repair[0] === 'no damage' || repair[0] === true, 'body repair empties chunk 2 and keeps the blob valid; model: ' + repair);
+    const look = await b.evaluate(`(() => { TAB = GROUPS.findIndex(g => g[0] === 'Vehicles'); renderTabs();
+      const inp = [...document.querySelectorAll('#pane input')].find(x => /^01000000/.test(x.value)); if (!inp) return 'no vehicles';
+      const k = blockIndex('Vehicles'), d = STORY.docs[k], blob = () => { const it = get(blockRoot(d, k).node, '$0x74b31be3').items.find(x => get(get(x, '$0x08ccb621'), '$data'));
+        return Uint8Array.from(get(get(it, '$0x08ccb621'), '$data').items.map(n => +d.literal(n))); };
+      const before = blob(), code = inp.value.match(/../g).map(x => parseInt(x, 16));
+      // drop the last part id: count - 1, size - 4
+      const n = code.slice(); n.length -= 4; const dv = new DataView(Uint8Array.from(n).buffer);
+      const size = dv.getUint32(18, true) - 4, cnt = dv.getUint32(26, true) - 1;
+      [18, 26].forEach((at, i) => { const v = i ? cnt : size; n.splice(at, 4, v & 255, v >> 8 & 255, v >> 16 & 255, v >>> 24); });
+      inp.value = n.map(x => x.toString(16).padStart(2, '0')).join(''); inp.onchange();
+      const after = blob(), ch = vehChunks(after);
+      const bad = [...document.querySelectorAll('#pane input')].find(x => /^01000000/.test(x.value)); bad.value = 'zz'; bad.onchange();
+      return [!!ch && after.length === before.length - 4 && ch[1].size === size && ch[7].size === 8, bad.classList.contains('badv')]; })()`);
+    ok(look === 'no vehicles' || (look[0] && look[1]), 'look code pastes a part list and rejects junk: ' + look);
+    ok(repair[0] === 'no damage' || repair[0] === true,'body repair empties chunk 2 and keeps the blob valid; model: ' + repair);
     const cash = await b.evaluate(`(() => { const c = cashEntries(); if (!c.length) return 'no cash';
       const w = c.find(e => e.label === 'wallet'); if (!w) return 'no wallet'; const old = w.doc.literal(w.n); setCash(w, String(BigInt(old) + 10000n));
       const sk = blockIndex('Stats_2'), st = statRows(STORY.docs[sk], sk).filter(r => r.a === 0x6cd9e9f2).map(r => STORY.docs[sk].literal(r.n));
