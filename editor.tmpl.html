@@ -940,7 +940,7 @@ function renderCollectables(pane) {
   const k = blockIndex('Collectibles_2'); if (k < 0) return;
   const doc = STORY.docs[k], root = blockRoot(doc, k).node;
   const p = el('div', 'panel'); pane.append(p);
-  p.innerHTML = '<h3>Collectibles</h3><p class="note">Every collectible in the world, grouped by the set the game puts it in. Tick one to mark it found (the game kept found flags set this way and counted them, tested in game). Set names are the game's own; a few marked (inferred) are labelled from the game text beside them, and sets with no name show as unnamed. The game has no name for individual items, so each is its set name and number.</p>';
+  p.innerHTML = '<h3>Collectibles</h3><p class="note">Every collectible in the world, grouped by the set the game puts it in. Tick one to mark it found (the game kept found flags set this way and counted them, tested in game). Set names are the game\'s own; a few marked (inferred) are labelled from the game text beside them, and sets with no name show as unnamed. The game has no name for individual items, so each is its set name and number.</p>';
   const sets = new Map();
   for (const [lab, sect] of [['unique', '$0xbc515b02'], ['other', '$0xa474d047']]) {
     const s = get(root, sect); if (!s) continue;
