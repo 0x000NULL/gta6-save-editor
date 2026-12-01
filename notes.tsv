@@ -13,7 +13,7 @@ e528fe31/0c928991	where the player stands when the save loads
 e528fe31/4802abf7	100.0 in the prologue: health (guess)
 e528fe31/0834e1d0	130.0 in the prologue: heading in degrees (guess)
 765fb4e3	Small global values and player flags. (Not the clock: between the prologue and chapter 1 these went 11->8, 28->0, 20->21.)
-d3f59a5e	Inventories, each a set of parallel item lists (guid, slot, item hash, category, quantity). Cash is item 0x7c407083 in category 0xf8248dc6: the wallet in inventory c0000003, the bank in c0000002 (confirmed in game 2026-11-30).
+d3f59a5e	Inventories, each a set of parallel item lists (guid, slot, item hash, category, quantity). Cash is item 0x7c407083 in category 0xf8248dc6: the wallet in inventory c0000003, the bank (house stash, capped at $20,000 by the game) in c0000002 (confirmed in game 2026-11-30).
 0635cbd9	Every tracked stat. A stat is metric.subject at a scope; the three name tables are in this block.
 6296c122	Bank account transaction history (Delta, running Balance). It does not set the HUD's money: cash is an item in Inventory_2.
 6296c122/92a8e532	ledger entries (account 1)

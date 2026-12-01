@@ -701,7 +701,9 @@ function renderMoney(pane) {
   for (const e of cash) {
     const row = el('div', 'leaf', `<span class="k"><b>${esc(e.label)}</b></span> <span class="note">$</span>`);
     const inp = el('input', 'v'); inp.value = e.doc.literal(e.n);
-    inp.onchange = () => { try { setCash(e, inp.value.replace(/[$,\s]/g, '')); inp.value = e.doc.literal(e.n); inp.classList.add('changed'); inp.classList.remove('badv'); } catch (er) { inp.classList.add('badv'); inp.title = er.message; } };
+    inp.onchange = () => { try { setCash(e, inp.value.replace(/[$,\s]/g, '')); inp.value = e.doc.literal(e.n); inp.classList.add('changed'); inp.classList.remove('badv');
+      if (e.label === 'bank' && BigInt(inp.value) > 20000n) status('The bank is the house stash: the game caps it at $20,000 on load.', 'bad'); } catch (er) { inp.classList.add('badv'); inp.title = er.message; } };
+    if (e.label === 'bank') row.append(el('span', 'note', ' house stash: the game caps it at $20,000'));
     row.append(inp); p.append(row);
   }
   p.append(el('h3', '', 'Bank ledger'), el('p', 'note', "Transaction history: each entry has a Delta and the running Balance after it. It does not set the HUD's amounts; the cash items above do."));
