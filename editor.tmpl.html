@@ -31,6 +31,7 @@ details.adv>summary{cursor:pointer;padding:4px 0;font-weight:600}
 details.adv>summary .muted{font-weight:400}
 .panel h3:first-child{margin-top:.2em}
 details.files>summary{cursor:pointer}
+details.colset{margin:2px 0}details.colset>summary{cursor:pointer}details.colset .bits{padding:4px 0 8px 16px;font-size:13px}
 table.missions{font-family:system-ui,sans-serif;font-size:13px;width:100%}
 table.missions td.desc{color:var(--muted)}
 table.missions tr.done td{background:var(--edit)}
@@ -97,6 +98,7 @@ const SCHEMA = /*SCHEMA*/;   // {s: {struct: [base, size, members]}, b: {block: 
 const NOTES = /*NOTES*/;     // "member" or "block/member" -> what it is
 const VEHPARTS = /*VEHPARTS*/;  // the game's vehicle part catalogue: {slots: {slot: [part ids]}, names}
 const PART_SLOT = {}; for (const [s, ids] of Object.entries(VEHPARTS.slots)) for (const id of ids) PART_SLOT[id] = s;
+const COLLECTIBLES = /*COLLECTIBLES*/;  // {sets: {set id: name}, items: {key: [set id, number]}} from the game's collectible definitions
 const MISSION_TEXT = /*MISSIONTEXT*/;  // joaat(mission id) -> [id, name, description], from the game's English text
 const MISSIONS = /*MISSIONS*/;  // mission ids from the game's story cutscene list (story000/anim/cinematic/animscene/<id>)
 const $ = id => document.getElementById(id);
@@ -566,7 +568,7 @@ function renderWords(pane, r) {
 }
 function renderGroup(pane, [title, about, names]) {
   pane.append(el('p', 'muted', esc(about)));
-  const special = { Stats: renderStats, Inventory: renderInventory, Characters: renderCharacters, 'Money & business': renderMoney, 'Story & missions': renderStory, Vehicles: renderVehicles };
+  const special = { Stats: renderStats, Inventory: renderInventory, Characters: renderCharacters, 'Money & business': renderMoney, 'Story & missions': renderStory, Vehicles: renderVehicles, 'Collectables & map': renderCollectables };
   let into = pane;
   if (special[title]) {
     special[title](pane);
@@ -931,6 +933,42 @@ function renderCompleted(p) {
   }
   p.append(el('h3', '', `Missions (${done.size} of ${all.size} done)`),
     el('p', 'note', "Names and descriptions are the game's own. Marking a mission done adds it to the completed list and raises completion by 0.99%, the same as finishing it; the game keeps both in its later saves (tested in game). It does not move the story to that point, and the mission's own rewards are not added."), t);
+}
+// Collectibles_2 keeps two lists (unique collectibles, and the rest), each as parallel arrays keys / ids / stateFlags;
+// stateFlags 1 = found (tested in game). The game's definitions put each key in a named set.
+function renderCollectables(pane) {
+  const k = blockIndex('Collectibles_2'); if (k < 0) return;
+  const doc = STORY.docs[k], root = blockRoot(doc, k).node;
+  const p = el('div', 'panel'); pane.append(p);
+  p.innerHTML = '<h3>Collectibles</h3><p class="note">Every collectible in the world, grouped by the set the game puts it in. Tick one to mark it found (the game kept found flags set this way and counted them, tested in game). Sets the game gives no name of its own show as unnamed.</p>';
+  const sets = new Map();
+  for (const [lab, sect] of [['unique', '$0xbc515b02'], ['other', '$0xa474d047']]) {
+    const s = get(root, sect); if (!s) continue;
+    const arr = key => { const n = get(s, '$0x' + hx(joaat(key))); return n && (get(n, '$data') || n); };
+    const keys = arr('keys'), flags = arr('stateFlags'); if (!keys || !flags || keys.t !== 'a') continue;
+    keys.items.forEach((kn, i) => {
+      const key = hx(Number(BigInt(doc.literal(kn)) & 0xffffffffn)), it = COLLECTIBLES.items[key], sid = it ? it[0] : 'none';
+      if (!sets.has(sid)) sets.set(sid, []);
+      sets.get(sid).push({ key, num: it ? it[1] : 0, flag: flags.items[i], unique: lab === 'unique' });
+    });
+  }
+  const name = sid => sid === 'none' ? 'Not in the game\'s set list' : (COLLECTIBLES.sets[sid] || `Unnamed set #${sid}`);
+  const order = [...sets.keys()].sort((a, b) => (!COLLECTIBLES.sets[a]) - (!COLLECTIBLES.sets[b]) || name(a).localeCompare(name(b)));
+  let total = 0, found = 0;
+  for (const sid of order) {
+    const items = sets.get(sid).sort((a, b) => a.num - b.num);
+    const nf = items.filter(x => doc.literal(x.flag) !== '0').length; total += items.length; found += nf;
+    const det = el('details', 'colset'), sum = el('summary', '', `<b>${esc(name(sid))}</b> <span class="muted">${nf} of ${items.length} found</span> `);
+    const all = el('button', 's', 'mark all found'); all.type = 'button';
+    all.onclick = e => { e.preventDefault(); items.forEach(x => { if (doc.literal(x.flag) === '0') doc.set(x.flag, '1'); }); renderTabs(); };
+    sum.append(all); det.append(sum);
+    const grid = el('div', 'bits');
+    items.forEach((x, j) => { const lb = el('label', '', ''), cb = el('input'); cb.type = 'checkbox'; cb.checked = doc.literal(x.flag) !== '0';
+      cb.onchange = () => { doc.set(x.flag, cb.checked ? '1' : '0'); };
+      lb.append(cb, ` ${esc(name(sid))} ${x.num || j + 1}`); lb.title = 'key #' + x.key; grid.append(lb); });
+    det.append(grid); p.append(det);
+  }
+  p.querySelector('h3').textContent = `Collectibles (${found} of ${total} found)`;
 }
 // Raise the completion % (the Stats_2 story stat and the header) by d.
 function bumpCompletion(d) {

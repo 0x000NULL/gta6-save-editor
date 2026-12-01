@@ -41,9 +41,15 @@ for (const d of fs.readdirSync(root)) for (const v of fs.readdirSync(path.join(r
     const added = await b.evaluate("(() => { let n = 0; for (let i = 0; i < 6; i++) { const btn = [...document.querySelectorAll('#pane button')].filter(x => x.textContent === 'add')[i]; if (!btn) break; btn.click(); n++; } return n; })()");
     ok(added > 0, `clicked ${added} add buttons in Vehicles`);
     await b.evaluate("(() => { const k = blockIndex('PlayerCharacter'), d = STORY.docs[k], br = blockRoot(d, k); d.set(get(br.node, '$0x4dd72bd6'), '55'); return 1; })()");
-    await b.evaluate("TAB = GROUPS.findIndex(g => g[0] === 'Collectables & map'); renderTabs(); 1");
+    await b.evaluate("TAB = GROUPS.findIndex(g => g[0] === 'Collectables & map'); RAW_OPEN.add('Collectables & map'); renderTabs(); 1");
     ok(await b.evaluate("(() => { const x = [...document.querySelectorAll('#pane button')].find(x => x.textContent === 'duplicate'); if (x) x.click(); return !!x; })()"), 'duplicate clicked');
     ok(await b.evaluate("(() => { const x = [...document.querySelectorAll('#pane button')].find(x => x.textContent === 'remove'); if (x) x.click(); return !!x; })()"), 'remove clicked');
+    const col = await b.evaluate(`(() => { TAB = GROUPS.findIndex(g => g[0] === 'Collectables & map'); renderTabs();
+      const cb = document.querySelector('#pane details.colset input[type=checkbox]:not(:checked)'); if (!cb) return 'none unfound';
+      const k = blockIndex('Collectibles_2'), d = STORY.docs[k], before = d.result(); cb.checked = true; cb.onchange();
+      const named = [...document.querySelectorAll('#pane details.colset summary b')].filter(b => !/^Unnamed|^Not in/.test(b.textContent)).length;
+      return [d.result() !== before && d.dirty, named]; })()`);
+    ok(col === 'none unfound' || (col[0] === true && col[1] > 10), 'collectible tick sets its found flag; named sets: ' + col);
     // story: completion % through the Story tab; money: a ledger deposit; vehicles: a byte edit must refresh the crc
     const pct = await b.evaluate(`(() => { TAB = GROUPS.findIndex(g => g[0] === 'Story & missions'); renderTabs();
       const row = [...document.querySelectorAll('#pane .leaf')].find(x => x.textContent.startsWith('completion %')); if (!row) return null;
