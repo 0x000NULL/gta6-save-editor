@@ -27,6 +27,22 @@ def load(path):
         if j < len(ss): out[key] = ss[j].decode('utf-8', 'replace')
     return out
 
+def load_small(path):
+    """The other English text files: the same slots, then the strings in index order after the last slot."""
+    d = open(path, 'rb').read()
+    w = np.frombuffer(d[:len(d) // 4 * 4], '<u4').astype(np.int64); n = len(w) - 4
+    if n <= 0: return {}
+    m = (w[1:1 + n] == 0) & ((w[2:2 + n] & 0xffffff) == 1) & (w[3:3 + n] < 0x10000) & (np.arange(n) % 4 == 0)
+    slots = [k for k in np.nonzero(m)[0] if int(w[k])]   # key 0 also matches the slot pattern in the trailing header
+    if not slots: return {}
+    ent = {int(w[k]): (int(w[k + 3]) << 8) | (int(w[k + 2]) >> 24) for k in slots if int(w[k])}
+    o = int(slots[-1]) * 4 + 16
+    import re
+    m2 = re.compile(rb'[\x20-\x7e\xc2-\xf4][\x20-\x7e\x80-\xbf\xc2-\xf4]+\x00').search(d, o)   # first real string after the slots
+    if not m2: return {}
+    ss = d[m2.start():].split(b'\x00')
+    return {k: ss[i].decode('utf-8', 'replace') for k, i in ent.items() if i < len(ss)}
+
 if __name__ == '__main__':
     import sys
     t = load(sys.argv[1])
