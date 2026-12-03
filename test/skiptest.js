@@ -36,10 +36,10 @@ const SAVE = { LF: SP + '/eg/editor/saves/0009000000000001/00000000-0000-0000-00
   V94: SP + '/lt/v94', V117: B + 'keep-v117-8-missions', V127: B + 'keep-v127-14-missions', V128: B + 'keep-v128-16-missions',
   CH2: B + 'keep-CHAPTER2-v130', CH3A: B + 'cand-ch3-autosave-174116',
   CH3C: 'H:/GTA6/save-backups/skip-candidates/_prev-before-engine-fix/ch3/SARC0009~f3a9bde1a0577be1/v1', CH3DC: B + 'cand-ch3-pass-DealersChoice-autosave-175555',
-  CH2b: B + 'keep-CHAPTER2-v132', GF: B + 'parked-real-saves/0009000000000001/00000000-0000-0000-0000-00007952987a/SARC0015~f3ad35e1a05a7da0/v21',
+  CH2b: B + 'keep-CHAPTER2-v132', GF: 'H:/GTA6/save-backups/real-saves-20261203-before-endgame/0009000000000001/00000000-0000-0000-0000-00007952987a/SARC0015~f3ad35e1a05a7da0/v21',
   ENDA: B + 'cand-end-autosave-173136',
   ENDLFA: B + 'cand-endlf-autosave-173655', ENDGFA: B + 'cand-endreal-autosave-175729',
-  GFM: B + 'parked-real-saves/0009000000000001/00000000-0000-0000-0000-00007952987a/SARC0000~f3a9b4e1a0576c96/v1', play: 'H:/GTA6/save-backups/ch2-candidates/play/SARC0007~f3a9b7e1a05771af/v1' };
+  GFM: 'H:/GTA6/save-backups/real-saves-20261203-before-endgame/0009000000000001/00000000-0000-0000-0000-00007952987a/SARC0000~f3a9b4e1a0576c96/v1', play: 'H:/GTA6/save-backups/ch2-candidates/play/SARC0007~f3a9b7e1a05771af/v1' };
 // the results of each real step, in live order (findings/savetruth.md 1; V94's run passed Pipework only)
 const STEPS = [['LF', 'V94', ['3A0F4AB6']],
   ['LF', 'V117', ['BE16EF50', '3A0F4AB6', '8D1D5CB9', 'CF59487D', '2BDCBCCF', '82F71C77', '286E9662', '018E507B']],

@@ -8,3 +8,7 @@ __pycache__/
 test/out-story-*
 out-story-*
 missionorder.txt
+research/live/lt/*
+!research/live/lt/*.ps1
+!research/live/lt/*.js
+!research/live/lt/*.py
