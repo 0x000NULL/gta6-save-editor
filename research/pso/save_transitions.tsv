@@ -1,0 +1,15 @@
+# kind	name	old dump	new dump	note   (dumps: names/dumpstory.js; see findings/save.md for where each save comes from)
+pass	Prologue -> chapter 1 start	H:/GTA6/research-scratch/flow/e87d9c01.json	H:/GTA6/research-scratch/wf1/save/dumps/ch1-v2.json	completion +int_prolo (62131f35); autosaves v1 -> v2
+pass	chapter 1 start -> Gone Fishing passed	H:/GTA6/research-scratch/wf1/save/dumps/ch1-v2.json	H:/GTA6/research-scratch/wf1/save/dumps/ow-v3.json	completion +int_chase (03da4607); autosave v3 written right after the pass
+flow	Gone Fishing passed -> open world	H:/GTA6/research-scratch/wf1/save/dumps/ow-v3.json	H:/GTA6/research-scratch/wf1/save/dumps/gf-s0.json	no pass; 4.1 min of play; the flow goes from 32 to 223 nodes in progress (open-world unlock)
+roam	open world -> free roam (v41)	H:/GTA6/research-scratch/wf1/save/dumps/gf-s0.json	H:/GTA6/research-scratch/wf1/save/dumps/v41.json	no pass, no forced node; 121.6 min of play from the same point: the free-roam baseline
+edit	open world -> Forward test (edited)	H:/GTA6/research-scratch/wf1/save/dumps/gf-s0.json	H:/GTA6/research-scratch/flow/674e3004.json	6.3 min of play, then the editor added 4 completions (mny_escrt, mny_party, mny_hotel, mny_kidnp) and +3.96 % to the story stat
+pass	Forward test -> Gear Up passed	H:/GTA6/research-scratch/flow/674e3004.json	H:/GTA6/research-scratch/flow/b22133b2.json	completion +5cb7db5c (Gear Up); 16.0 min of play; relationship 36 -> 80 is an editor test, not the pass
+pass	Gear Up -> Just a Scratch passed	H:/GTA6/research-scratch/flow/b22133b2.json	H:/GTA6/research-scratch/flow/65d0da8d.json	completion +d244cb70 (Just a Scratch); 7.7 min of play
+pass	Just a Scratch -> Lab Fees passed	H:/GTA6/research-scratch/flow/65d0da8d.json	H:/GTA6/research-scratch/flow/97d0c460.json	completion +2d7d2164 (com_kbos_shop, Lab Fees); 27.6 min of play
+flow	Lab Fees -> next autosave (v93)	H:/GTA6/research-scratch/flow/97d0c460.json	H:/GTA6/research-scratch/wf1/save/dumps/lf-v93.json	no pass; 65 s; live test: branch node 839F7715 forced to option1
+flow	v93 -> end of the live tests (v101)	H:/GTA6/research-scratch/wf1/save/dumps/lf-v93.json	H:/GTA6/research-scratch/wf1/save/dumps/stop-v101.json	no pass; 5.6 min; branch nodes 25E81D6D, C0652382, F5EF3697, 58AF23B4 forced, then every new node pushed
+edit	open world -> edited copy (62 completions)	H:/GTA6/research-scratch/wf1/save/dumps/gf-s0.json	H:/GTA6/research-scratch/flow/6b214962.json	editor only: 59 completions added, cash, 722 collectibles, story stat
+flow	edited copy -> first autosave after loading it	H:/GTA6/research-scratch/flow/6b214962.json	H:/GTA6/research-scratch/auto-new.json	no pass; 3 s of play: what the game does by itself when it loads the edit
+pass	first autosave -> 26 min later (edited line)	H:/GTA6/research-scratch/auto-new.json	H:/GTA6/research-scratch/cur.json	completion +610ac10e: an ambient objective (activity), not a mission; 25.8 min of play
+flow	edited line -> after two forced posts	H:/GTA6/research-scratch/cur.json	H:/GTA6/research-scratch/wf1/save/dumps/agp-v14.json	no pass; 96 s; forced: 9A9828EC completed, 941FF956 (the Gear Up outcome node) option1

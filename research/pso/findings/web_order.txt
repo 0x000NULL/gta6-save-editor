@@ -1,0 +1,175 @@
+# Corrected story order from public walkthroughs, 2026-12-01. Same syntax as missionorder.txt.
+# Written by research/pso/web_orders.py --emit; sources and doubts are in research/pso/findings/web.md.
+# '# ? Title' = a mission every walkthrough lists but missiontext.json has no id string for
+#   (s = completion id seen in the player's save, t = title text key with a _desc sibling).
+# Order inside a chapter is one valid play order; many missions unlock together and can be swapped.
+# Chapters 1-2 were cross-checked source by source; chapters 3-5 simply follow the IGN list order.
+== story Chapter 1: Just Like Paradise
+int_prolo int_cred
+int_chase
+# Gone Fishing unlocks four missions at once, playable in any order: Gear Up, Just a Scratch, Lab Fees,
+# Unwanted Attention. Pipework follows Lab Fees. Hey Arnold! needs the early ones done (sources differ on which).
+# ? Gear Up   (s 5cb7db5c)
+# ? Just a Scratch   (s d244cb70)
+com_kbos_shop
+com_kbos_colat
+# ? Pipework   (t c8513199)
+com_kbos_radr
+csc_trh_chart
+com_sfh_mvfn
+int_priso
+# Buck Me and Clean Up After Donnie unlock together; Down to Earth needs both.
+int_bank
+# ? Clean Up After Donnie   (t 063d968f)
+# ? Down to Earth   (t 4cb8cc47)
+# Day Release and Clear Skies unlock together; Building a Life starts by itself right after Clear Skies.
+bil_fun
+int_plnsh
+com_sfh_fltpk
+int_air
+com_kbos_clean
+ho_par_keyco
+# Tourist Trap = point of no return; the next two start by themselves, then chapter 2.
+bil_pick
+bil_house
+bil_wheel
+== story Chapter 2: Paradise Lost
+mtl_wake
+# Play Nurse (objective 'Take Care of Jason') has no map marker and runs until Slam Dunk.
+mtl_check
+# ? Overnight Charges   (t e5de4b4d)
+# ? Just Moved In   (t 145c5b23)
+mtl_ambul
+mtl_drive
+com_mech_intr
+# ? New Look   (t 635cc097)
+# ? How Do I Look?   (t bbccbfe6)
+# ? Painkiller Supplier   (t 52ffc75d)
+# ? Daily Driver   (t bcb712d0)
+# ? Behind on Payments   (t 0bda9996)
+mtl_pain
+mtl_mont
+# Coffee Break starts by itself after Breakfast Run; from here Jason and Lucia can be switched.
+ho_par_frint
+# ? Prepare for Vice City   (t d28de264)
+mtl_cont
+# Checking Out = point of no return of chapter 2.
+bil_motel
+== story Chapter 3: Tits Ass Drug Money
+clb_meet
+clb_deal
+ant_intro ant_srch ant_chase ant_give
+csc_mom_flip
+com_deal_intr
+# ? Here, Kitty Kitty   (t 04914e8d)
+com_cbo_cbint
+rob_veh
+# ? Car Service   (t 2be94893)
+clb_scuff
+# ? Yasmani's Jewelry Jobs   (t a9cca81a)
+rob_drive
+# ? Clonin' Keys, Makin' Gs   (t dcf9647d)
+rob_boat
+rob_bank
+clb_steal
+ban_setup
+ban_rescu
+bil_red
+ban_explo
+clb_video
+csc_mom_msevn
+ban_carte
+ban_safe
+ban_pkbmb
+clb_tower
+ban_final
+== story Chapter 4: Vice City, Baby
+mny_hotel
+sfh_taxi
+ho_par_holpo
+mny_car
+csc_dig_data
+mny_party
+air_tail
+clb_heli
+air_train
+com_up_bbwor
+clb_promo
+air_beach
+air_bus
+air_gang
+air_scope
+mny_escrt
+clb_evi
+air_truck
+mny_kidnp
+clb_party
+air_drone
+air_hack
+air_recru
+air_cater
+air_final
+rob_death
+bil_confr
+== story Chapter 5: Top of the World, Ma
+coa_helis
+bil_boss
+bil_preg
+coa_dog
+coa_raid coa_ship
+bil_law
+bil_preci
+bil_pent bil_final
+== side Lucia's job and hangouts
+ho_par_dtowk
+ho_par_cfrwk
+ho_par_tattoo
+== side Errands and jobs
+com_pil_rd
+com_show_trailer
+com_show_ferry
+ie_glocn
+== side Treasure hunting
+csc_trh_plane
+csc_trh_rival
+== side Billy
+mtl_mud
+csc_drt_cnvy
+csc_drt_mall
+csc_drt_prep
+csc_drt_final
+== side Yago's street races
+csc_srs_meet
+csc_srs_ropes
+csc_srs_bybst
+== side Andy and Cellerica
+csc_mlm_initi
+csc_mlm_wrhs
+== side Papa AudaCity
+csc_stu_intro
+csc_stu_fstnt
+csc_stu_stadm
+csc_stu_plane
+csc_stu_party
+== side Dodos Rising
+csc_eco_monk
+csc_eco_moint
+csc_eco_whint
+csc_eco_whale
+csc_eco_frack
+csc_eco_final
+== side Kirk and the Skunk Ape
+css_mmgmp
+css_mmghh
+== side Kyle
+css_farmtr
+== side Missing person
+css_miscl
+css_misjv
+css_miscv
+css_mistv
+css_misst
+== side Other strangers
+css_ufoara
+css_skymr
+css_surcrd
