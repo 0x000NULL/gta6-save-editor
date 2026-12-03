@@ -2,6 +2,37 @@
 
 The scripts here are research tools copied from a scratch folder; paths inside them point at extracted game files
 (`rpf-story000/...`, extracted with vicerpf) and dumped saves (`flow/<sha1>.json` from `names/dumpstory.js`).
+SP = H:/GTA6/research-scratch, a copy (2026-12-03) of the research scratch folder the research was done in. In this
+file 'SP/...', '<SP>', 'the scratch folder' and 'the research scratch folder' all mean it; the scripts default to it or
+take it as an argument or as the environment variable SP. Of story000.rpf only three assets are in it
+(rpf-story000/story000.rpf/98b264c880a63667.rpf, the flow graph archive, and two .zmt); extract the rest again with
+vicerpf when needed (also not copied: rpf-packs, rpf-core_restofworld*, rpf-story000_restofworld).
+
+## Where things stand (2026-12-03)
+- Route R (ViceHook 'flow pass' calls a content node's own result handler, as if the mission was passed): run live
+  2026-12-02, Lab Fees -> chapter 2 in 17 passes; the game autosaved and the saves reload ('Live tests 2026-12-02').
+- Route S (saves written offline): REPO/storyskip.js runs the story graph forward and writes what the game writes on
+  a pass. Its saves for the starts of chapters 2-5 and the end of the story, made by the page, loaded in the game,
+  which wrote its own autosaves on them except at chapter 4 (final load tests, last bullets of 'Offline skip').
+- Route J (the game's built-in jump, 'flow jump'): decoded and built into ViceHook, never run live.
+- The result: storyskip.js with storyflow.json (research/pso/storyflow_build.py), the page's Missions tab (Start of
+  chapter 2-5, End of story), test/mkskip.js as its command line; deployed 2026-12-03 with the editor
+  (projects.ethanaldrich.net/gta6-save-editor/editor.html). Use and tests: REPO/README.md, 'Story skip'.
+- Reading order: this block; 'Offline skip, the editor and its load tests' (the engine as built, its load tests);
+  'Live tests 2026-12-02' (Route R live); '## Not solved'. 'Save side' to 'Build stage' are the decode as it went:
+  a CORRECTION line or dated note overrides the text above it; findings/*.md hold the full write-ups. 'Live-test
+  procedure' is the plan of 2026-12-02, with what was run noted at its top.
+- Data and tools: SP (above; a47.json, dada.json, flow/, wf1/ verdicts and results, re-vm/ VM listings, lt/ logs,
+  screenshots and heap snapshots of the live tests). Live-test tools: research/live (livetest.ps1, gamectl2.ps1,
+  skiploop.ps1, lt_active.py, lt/*.ps1 / .js / .py); their new outputs land in research/live/lt (git-ignored).
+  Saves: H:/GTA6/save-backups/tests-20261202 (the game's saves from the live tests: keep-*, cand-*-autosave-*,
+  run-N), .../skip-candidates (saves built by the skip; final-* = the final series),
+  .../real-saves-20261203-before-endgame (the real saves as they were; tests read them there, not from
+  parked-real-saves, which is gone).
+- The game is driven only through VIctory's keys file and PrintWindow (research/live/gamectl2.ps1): the Windows
+  session is remote and has no foreground window when nobody watches.
+- Open: '## Not solved' (the mission-list table behind +0x154, playing on after a skip, rewards of skipped missions,
+  ViceHook's flow commands not committed or released, Route J live).
 
 ## Save side (block ScriptFlow, d9851844)
 `ScriptSaveBlock/ScriptFlow/$0x45a134ec/$0xb1c573d9`:
@@ -43,10 +74,14 @@ PSO variant with sections PSIN, LSCH (schema), LENM (enums), LSNS, LGID, LRSC, C
   The running-node maps are script-VM heap objects (types at 0xABC3CB0 / 0xABC4750 are VM built-in type tables): the
   flow RUNTIME is game script. "ScriptFlow" save block name is XOR-obfuscated in the exe; save builder 0x28A13E0.
 - Script files (rpf-story000_script, rpf-script) do not contain native ids in the clear (packed/compiled), so finding
-  the flow-controller script needs the script container format decoded first. (Done since: scratch folder re-vm, NOTES.md.)
+  the flow-controller script needs the script container format decoded first. (Done since: SP/re-vm/NOTES.md.)
 - Tools: research/gamectl.ps1 (launch, focus, keys, screenshots without a person), ViceConsole.run for console lines.
+  Later (2026-12-03): gamectl.ps1 now sends nothing without a real foreground window; the game is driven through
+  VIctory's keys file and PrintWindow with research/live/gamectl2.ps1 (end of 'Offline skip').
 
 ## Driving the flow live (ViceHook `flow`, tested 2026-12-01)
+(Later, 2026-12-03: the flow commands are only in ViceHook's uncommitted working tree, src/flow.cpp new; the released
+0.3.0 has none of them. The DLL in the game's mods folder was built from that tree on 2026-12-02 15:34.)
 ViceHook 0.3.0 `flow` / `flow active` / `flow post NODE PORT` (vicehook src/flow.cpp) finds the script runner
 (program 0x08D17348, type 15749) in the VM heaps and lists its in-progress dictionary: the live list matched the
 save's 209 in-progress ids exactly. `flow post 0x9A9828EC 0x362E5B2F` (kind 0 = finish, port completed) was applied on
@@ -72,7 +107,7 @@ type 599aa6bd has prop 6b48279f -> registry entries of type 0ddccd3d whose #9b39
 - Lab Fees has 5 active mission nodes: 25E81D6D, 2ED49067 (ce764e76 only), 839F7715, C0652382, F5EF3697. The game
   offered "Collect Mandy's Rent" (text key bc09a269) and "Go See Cal" (173f4bae) - neither is joaat(mission id).
 - Posting bc3baa01 on them (and pushing the nodes that started, by first output in order pass/completed/continue/
-  received/read: scratch folder advance2.py) unlocked real content: side missions "Steal the Scooter" (map "SB") and
+  received/read: SP/advance2.py) unlocked real content: side missions "Steal the Scooter" (map "SB") and
   "Get Shirley's Rum"; a 5th mission node 58AF23B4 appeared and was passed. Then the chain ended in port-less nodes
   (b72f3453, 86ea4bc7). The passed missions' own markers stay: their scripts never ran.
 - So flow posting = "mission passed" for the story graph, not for the mission script/completion record.
@@ -90,12 +125,13 @@ type 599aa6bd has prop 6b48279f -> registry entries of type 0ddccd3d whose #9b39
 - ViceHook `flow` picks the runner with most active nodes (a second small flow exists); TLS slot is scanned;
   `trace find V... | @file` logs any native call passing/returning a value.
 - Game behaviour: it deletes the older version of a container on autosave; with no visible story save it starts
-  a NEW GAME silently. The grey start screen (RGB 32,32,44) needs Enter (gamectl launch does it).
+  a NEW GAME silently. The grey start screen (RGB 32,32,44) needs Enter (gamectl launch does it; now
+  research/live/gamectl2.ps1 launch, through the keys file).
 
 ## Offline decode (workflow, 2026-12-01/02)
 15 investigators + 5 follow-ups (passwriter, ch2entry, behavtable, jumpruntime, solverorder), each claim attacked by
 independent verifiers; nothing run in game. Notes: findings/*.md; facts in
-machine form: flowfacts.json (`python flowfacts_build.py <SP>`); verdicts: scratch folder wf1/verdicts. Programs:
+machine form: flowfacts.json (`python flowfacts_build.py <SP>`); verdicts: SP/wf1/verdicts. Programs:
 08d17348 = flow runtime (big.asm), 17ca1d94 = story flow behaviours (flow.asm), 5b5eeffe = story000.
 Runner (08d17348 T15749; f_7B7D8D events, f_7ff57f fire, f_7b892a activate, f_7b84ee terminate), confirmed in code, on
 10 save dumps and on the 11 live rounds (runner_sim.py: 34/35 removals, 0 wrong):
@@ -231,6 +267,7 @@ checks), ch2entry_delta.py (routes, fan-out), solverorder_residual.py / solveror
 ## Build stage (workflow 3, 2026-12-02)
 4 follow-up decodes (resultcall, loadpath, instance, ticker), each claim attacked by 1-2 independent verifiers, and
 3 deliverables (ViceHook commands, skipdrive driver, chapter-2 candidate saves), each reviewed. Nothing run in game.
+(Run live afterwards: section 'Live tests 2026-12-02'.)
 Verdicts: SP/wf1/verdicts; results: SP/wf1/results/{resultcall,loadpath,instance,ticker}.json. Where a verifier
 corrected a claim, the corrected form is written here.
 Result call (findings/resultcall.md; resultcall_check.py 40 byte/listing checks ALL OK; C1-C6 confirmed). The Route R
@@ -289,6 +326,9 @@ game-written save and disagreed in t1 / t2; which one places the player is unkno
 loading a copy of t3 separates the cases: the New-Game 13 (with 5C26B547; vclog-copy 1154) = root start, no data;
 the prologue save's 13 (no 5C26B547, plus 92396B93) = another container loaded; Gone Fishing's 223 = resumed (a
 later change to root ids = a reset).
+Later (2026-12-03): the game opens the story save with the newest header time (section 'Offline skip', (3)), and
+t1-t4 kept the prologue's time, the oldest of all saves: where the game picked the save itself, that favours
+'another container loaded' (findings/loadpath.md H1). The one-load test above was not run.
 Instance (findings/instance.md; instance_check.py 31 asserts ALL OK; C1-C4 confirmed, C5 uncertain). T13046.s1 =
 T7817.v9 f_665D29 (only implementer) answers every request with ONE synchronous T198.s0(guid) = T11823.v4 f_6A35EF
 (only concrete T198): f_247F32 (filter delegate T11823+16, null from the only ctor f_7006AF; then 48391b87 T222.s7
@@ -354,9 +394,10 @@ Tools built (VH = vicehook repo; REPO = this repo):
   watched; listings cut by N end with '(listed N of M: give a larger N)'; NODE arguments are read as hex (0x
   optional); a .run line over 1023 characters is no longer split. A collection started by another OS thread between
   the last count check and Jump's argument copy would still go unseen. Limits:
-  nothing ran live; 'idle offers only' is not enforced (no signal decoded); applier / service come from the heap
-  scan, not the controller; 'flow post' / 'flow jump' still pick the biggest runner; the fault path has no offline
-  test; direct native calls (F704 / B348 / D247) are not covered by the suspect flag.
+  nothing ran live (then; flow, active, finished, guid, pass, post, ctl, stop and start ran live 2026-12-02, next
+  section; 'flow jump' never); 'idle offers only' is not enforced (no signal decoded); applier / service come from the
+  heap scan, not the controller; 'flow post' / 'flow jump' still pick the biggest runner; the fault path has no
+  offline test; direct native calls (F704 / B348 / D247) are not covered by the suspect flag.
 - REPO research/pso/skipdrive.py (+ skipdrive_test.py): Route R driver. Reads the newest 'flow active' / 'flow
   finished' blocks from ViceConsole.log, checks them against runner_sim's prediction, writes the next lines (flow
   pass / flow post / listings) to ViceConsole.run; STATUS act | wait | done | stop. 'python -I skipdrive.py step
@@ -377,14 +418,16 @@ Tools built (VH = vicehook repo; REPO = this repo):
   Limits: play has 11 and jump 57 in-progress entries of types no game-written save ever had in progress; new
   ambient objectives lack ScriptAmbientObjective #af556d70 entries; Discovery 0x140 follows one precedent;
   mission-script flags / ints / stats not written; jump's finished list is the merged set, while the game's jump
-  REPLACES it (ticker/C5).
+  REPLACES it (ticker/C5). Later: these candidates were never loaded in the game; storyskip.js replaced them
+  (section 'Offline skip').
 - Check scripts (REPO research/pso, python -I, read-only): resultcall_check.py, instance_check.py, ticker_check.py,
   loadpath_blocks.py, loadpath_check.py <container dir> <dump.json> (run it on every built candidate), vhflow_check.py
   <SP> <VH>/src/flow.cpp. resultcall_sketch.cpp is the untested first sketch, superseded by flow.cpp.
 
 ## Live tests 2026-12-02: Route R works (17 passes, Lab Fees -> chapter 2 state)
-Run by the lead on copies of the Lab Fees container (real saves parked; helpers SP/livetest.ps1, SP/skiploop.ps1,
-SP/lt_active.py; ViceHook pass 4 build of 12:30). Logs: mods/ViceConsole.log, SP/lt/skiploop.log, SP/lt/skipstate.json.
+Run by the lead on copies of the Lab Fees container (real saves parked; helpers livetest.ps1, skiploop.ps1,
+lt_active.py, maintained in research/live; ViceHook pass 4 build of 12:30). Logs: mods/ViceConsole.log,
+SP/lt/skiploop.log, SP/lt/skipstate.json.
 - Step 1 (12:44, one result): 'flow' / 'flow ctl' / 'flow finished' / 'flow guid' all answered as predicted (one
   runner, 239 active = the save's list, 27 finished, IsRunning true; dictionary offsets +0x29 / +0x2C confirmed; BE16EF50
   name 5AE70594, 3A0F4AB6 name C8513199, both result 0 listening 1 with a Deferred). 'flow pass 0x3A0F4AB6': 'the
@@ -401,20 +444,20 @@ SP/lt_active.py; ViceHook pass 4 build of 12:30). Logs: mods/ViceConsole.log, SP
   8D1D5CB9 CF59487D 2BDCBCCF 82F71C77 286E9662 018E507B EA7EAE22 9958F01A CD5BE500 8A13EAEB C0247E09 25012A4D
   C86B8CD3 9FD70CAD 553AED00) plus about 30 posts; STATUS done at step 148: A03CE927 (mtl_wake) active and listening,
   4AEDFD61 active, 8659041E and FD99277F finished; 454 active / 348 finished (model 'play': 321 / 714).
-- What the driver's checks got wrong live (all handled in SP/skiploop.ps1, one fixed in skipdrive.py): the runner
-  spreads a port's fan-out over many ticks (budget), so 5 s after a pass the state is BEHIND the prediction for up
-  to a minute (Hey Arnold! ~30 s, Buck Me 291 -> 375 nodes ~1 min); list-B ends reach 'finished' late too
+- What the driver's checks got wrong live (all handled in research/live/skiploop.ps1, one fixed in skipdrive.py): the
+  runner spreads a port's fan-out over many ticks (budget), so 5 s after a pass the state is BEHIND the prediction for
+  up to a minute (Hey Arnold! ~30 s, Buck Me 291 -> 375 nodes ~1 min); list-B ends reach 'finished' late too
   (skipdrive now says 'not finished yet' instead of 'answered on another port'); instant leaves ('characters') and
-  nodes below texts / comms items the game delivered itself show up as 'left / appeared, not predicted'; a
-  prediction that waits on an undelivered text never comes true (accept, then the driver pushes the text).
+  nodes below texts / comms items the game delivered itself show up as 'left / appeared, not predicted'; a prediction
+  that waits on an undelivered text never comes true (accept, then the driver pushes the text).
 - STALL at pass 10 (13:16:47, Building a Life 9958F01A, 20 s after Clear Skies): the handler returned, result 1 was
-  stored, but the node stayed active and NOTHING moved for 5.5 minutes, not even a direct 'flow post' (IsRunning
-  true, busy 0; a 2-minute timer did not fire; autosaves had stopped at 13:15:55). 'flow stop' + 'flow start'
-  revived the runner at once and the queued events applied. Runner object +0x20 was 0 while stalled, 1 after (and
-  the dword at +0xEC 0 -> 1): heap snapshots SP/lt/heap (stalled) and SP/lt/heap2 (revived), tools SP/lt/heapsnap.py
-  and heapobj.py. Confounder found afterwards: the workstation had been LOCKED since 13:05:10 (the run went on
-  behind the lock for 11 minutes before the stall). The game did not autosave again after 13:15:55, so the chapter 2
-  state of this run exists only in memory. Cause: see the stall section below when written.
+  stored, but the node stayed active and NOTHING moved for 5.5 minutes, not even a direct 'flow post' (IsRunning true,
+  busy 0; a 2-minute timer did not fire; autosaves had stopped at 13:15:55). 'flow stop' + 'flow start' revived the
+  runner at once and the queued events applied. Runner object +0x20 was 0 while stalled, 1 after (and the dword at
+  +0xEC 0 -> 1): heap snapshots SP/lt/heap (stalled) and SP/lt/heap2 (revived), tools research/live/lt/heapsnap.py and
+  heapobj.py. Confounder found afterwards: the workstation had been LOCKED since 13:05:10 (the run went on behind the
+  lock for 11 minutes before the stall). The game did not autosave again after 13:15:55, so the chapter 2 state of
+  this run exists only in memory. Cause: the next bullet (offline reading of the snapshots: findings/stall_*.md).
 - CAUSE OF THE STALL, found the same afternoon (the lock was a red herring): the pause menu showed 'Chapter 1 - Building a Life' with Retry Checkpoint / Restart
   Mission. Building a Life had STARTED BY ITSELF the moment its content came on (the player stood at its start),
   before the driver's pass 20 s later. While a mission is in progress the game holds the runner: runner object
@@ -422,13 +465,13 @@ SP/lt_active.py; ViceHook pass 4 build of 12:30). Logs: mods/ViceConsole.log, SP
   34D3CFB7 'config=missionactive' active, 1 otherwise), it does not autosave and refuses a manual save ('mission
   is in progress'). A pass given then is stored and queued, not applied; StartFlow forces the runner on while the
   mission script keeps running (the game then never autosaves): do not do that.
-- Missions that start by themselves when they become available: Building a Life (9958F01A), Home Sweet Home
-  (9FD70CAD: switches to Lucia, 'Grab Jason's stash'), Discharge Time (553AED00: at least when loaded from a save
-  that has it in progress), mtl_wake (A03CE927: the CHAPTER II title card and cutscene). They must be passed before
-  they start: SP/skiploop.ps1 puts a burst of 'flow pass NODE 0' attempts (one round every ~0.15-0.27 s) right
-  behind the pass that leads to them; each attempt is refused until the node waits, then passes it. Worked 5 of 5.
-  VH since 14:34: 'flow pass' and 'flow post' refuse while runner +0x20 is 0 ('the runner is paused (a mission is
-  probably in progress): refused, nothing done'); A03CE927 -> 3C9B93B4 added to its name table (15:34 build).
+- Missions that start by themselves when they become available: Building a Life (9958F01A), Home Sweet Home (9FD70CAD:
+  switches to Lucia, 'Grab Jason's stash'), Discharge Time (553AED00: at least when loaded from a save that has it in
+  progress), mtl_wake (A03CE927: the CHAPTER II title card and cutscene). They must be passed before they start:
+  skiploop.ps1 (research/live) puts a burst of 'flow pass NODE 0' attempts (one round every ~0.15-0.27 s) right behind
+  the pass that leads to them; each attempt is refused until the node waits, then passes it. Worked 5 of 5. VH since
+  14:34: 'flow pass' and 'flow post' refuse while runner +0x20 is 0 ('the runner is paused (a mission is probably in
+  progress): refused, nothing done'); A03CE927 -> 3C9B93B4 added to its name table (15:34 build).
 - FINAL RUN (15:36-15:43, from the game's own autosave 'Recalibration', 14 passes, player parked away from the
   house): Tourist Trap passed by the driver 15:36:29, then the burst passed Home Sweet Home 15:37:06, Discharge
   Time 15:39:09 and mtl_wake 15:42:09; no mission started, runner flag 1 throughout. The game AUTOSAVED 15:43:03:
@@ -444,11 +487,19 @@ SP/lt_active.py; ViceHook pass 4 build of 12:30). Logs: mods/ViceConsole.log, SP
 - Emulator, not the save: when the chapter 2 opening was left to play (14:43-14:47), VIctory lost its graphics
   device right after the cutscene (0x887A0006, log victory-nvidia-play-20261202-223616-6412.log). Passing mtl_wake
   as well avoids that scene; the motel itself rendered fine after the reload.
-- Not done: step 3 (flow jump) and step 4 (offline candidates) were not needed; what the skipped missions' own
-  scripts would have written (money, items, phone contacts, ScriptContentPersistent flags) was not compared with a
-  played save; a VH command that arms a pass inside the plugin (frame-exact) would replace the console burst.
+- Not done: step 3 (flow jump) and step 4 (offline candidates) were not needed (saves written offline by storyskip.js
+  were load-tested later: section 'Offline skip'); what the skipped missions' own scripts would have written (money,
+  items, phone contacts, ScriptContentPersistent flags) was not compared with a played save; a VH command that arms a
+  pass inside the plugin (frame-exact) would replace the console burst.
 
 ## Live-test procedure (prepared; steps 1-2 were run, see 'Live tests 2026-12-02'; step 3 not run)
+What was run (status 2026-12-03): step 1 done 12:44 on 2026-12-02, as predicted; the game's own autosave served as
+the saved result. Step 2 done 12:51-13:30 (stall at pass 10, cause: a mission had started by itself), then the final
+run 15:36-15:43 from the game's 'Recalibration' autosave reached chapter 2 (results: 'Live tests 2026-12-02'; logs
+and snapshots SP/lt; saves H:/GTA6/save-backups/tests-20261202 keep-*). Step 3 (Route J) not run. Step 4 not run with
+the mkch2 candidates (save-backups/ch2-candidates were never loaded); saves written offline by storyskip.js were
+load-tested instead (section 'Offline skip'). The Lab Fees container named below: a copy (SARC0015 v92) is in
+SP/eg/editor/saves/0009000000000001/00000000-0000-0000-0000-00007952987a.
 For the lead. Every step: the game is closed while saves are placed; the original Lab
 Fees container (saves-hidden-20261201/SARC0015 v92) is never loaded or changed, only copies (the game deletes older
 versions of a container on autosave and silently starts a NEW GAME when no story save is visible); deploy the
@@ -538,21 +589,22 @@ Choice of engine and page design: findings/editorfit.md; chain and gates: findin
   changed at the wardrobe'), both playable; the chapter 2 opening once did the same and the emulator lost its
   graphics after the cutscene. end-from-real-auto (the real autosave) LOADED as a finished story, but the game
   kept the written story % 116.82 (118 records) and listed 58 % (cand-endreal-autosave-175729): fixed by E1. (2)
-  Page-made saves (build/editor.html of 17:54 in headless Chrome, SP/lt/pageskip.js): chapter 2 from Lab Fees LOADED
-  ('Discharge Time' autosave, cand-pagech2-autosave-180323), End of story from Lab Fees LOADED (100 %,
+  Page-made saves (build/editor.html of 17:54 in headless Chrome, research/live/lt/pageskip.js): chapter 2 from Lab
+  Fees LOADED ('Discharge Time' autosave, cand-pagech2-autosave-180323), End of story from Lab Fees LOADED (100 %,
   cand-pageendlf-autosave-180509) and from the real saves LOADED (total 58.06 %, cand-pageendreal-autosave-180648).
   (3) The game opens the story save with the NEWEST header time: Unix seconds at blob 0 +0x20 = blob 1 +0x10 (5
   saves); an edited manual save with its old time lost to the newer real autosave, the same save stamped 'now'
-  (SP/lt/stamp.js) won; file times do not matter. (4) The real saves (parked-real-saves, chapter 1 before Lab Fees,
-  SARC0000 v1 manual / SARC0015 v21 autosave) hold 62 / 63 records, nearly all added by the editor's old 'mark
-  done' (610ac10e type 2 is the game's); the Lab Fees save has 4 such (Ocean Beach 2625203a, Party Hard f8869e20,
-  Adventures in Babysitting 87ea06e1, Child's Play 766ee092: absent in openworld-2026-11-30, present in e2e v70
-  12-01 16:09, inherited by every later save of that playthrough). The page refused chapter 2 / 3 on the real saves
-  ('already done'). (5) The load menu reads blob 0 +0x154 (= blob 1 +0x18), not the label or +0x158: bits 31-25
-  min(127, round(1.27 x total %)), 24-18 the same of story % (127: the menu shows the total), 15-8 an index into the
-  game's mission list (name and text shown), 7-0 / 17-16 zero. Index by stat 702d5a0c, read from the autosaves:
-  03da4607 2, 2d7d2164 5, c8513199 8, 420623af 18, 1a05c1ab 20, f59bc26a 21, 3c9b93b4 22, 44457a80 35, d1e3e73e 36,
-  9530ab91 134, 3aa96629 142 (62131f35 Prologue 1 from the live notes only); the table behind it is not found.
+  (research/live/lt/stamp.js) won; file times do not matter. (4) The real saves (parked-real-saves then; now
+  H:/GTA6/save-backups/real-saves-20261203-before-endgame; chapter 1 before Lab Fees, SARC0000 v1 manual / SARC0015
+  v21 autosave) hold 62 / 63 records, nearly all added by the editor's old 'mark done' (610ac10e type 2 is the
+  game's); the Lab Fees save has 4 such (Ocean Beach 2625203a, Party Hard f8869e20, Adventures in Babysitting
+  87ea06e1, Child's Play 766ee092: absent in openworld-2026-11-30, present in e2e v70 12-01 16:09, inherited by every
+  later save of that playthrough). The page refused chapter 2 / 3 on the real saves ('already done'). (5) The load
+  menu reads blob 0 +0x154 (= blob 1 +0x18), not the label or +0x158: bits 31-25 min(127, round(1.27 x total %)),
+  24-18 the same of story % (127: the menu shows the total), 15-8 an index into the game's mission list (name and text
+  shown), 7-0 / 17-16 zero. Index by stat 702d5a0c, read from the autosaves: 03da4607 2, 2d7d2164 5, c8513199 8,
+  420623af 18, 1a05c1ab 20, f59bc26a 21, 3c9b93b4 22, 44457a80 35, d1e3e73e 36, 9530ab91 134, 3aa96629 142 (62131f35
+  Prologue 1 from the live notes only); the table behind it is not found.
 - D1 time: savecore buildContainer takes c.newTime (blob 0 +0x20, blob 1 +0x10, before the checksums); the page
   stamps the story save it rebuilds with changes, mkskip always; an unchanged rebuild keeps both (coretest 'header
   time and load-menu word kept'). Tests: mkskip --selftest (time in both blobs), e2e (the page's download is stamped
@@ -584,26 +636,27 @@ Choice of engine and page design: findings/editorfit.md; chain and gates: findin
 - Second review (of the finished D1-D5): fixed: dropAhead and passed records (D3 above); every story save rebuilt
   with changes is stamped, the edited one now and others now - 1 s, and 'Save files' notes the others (a changed
   older save would else ship with its old time); the page's 'How far this is tested' names only what loaded (chapters
-  4 / 5 started their first mission, no autosave seen) and that nothing built by this engine has been loaded; the
-  chapter note says chapter 3 kept its mission on offer; a preview whose story % reaches 100 before the end says
-  why (hand-added records the drop keeps: the game counts them too, so the cap stays); e2e checks the header fields
-  after Undo, the stamp of another changed story save and that note. Rejected: missions() reads a mission completed
-  in the session without a record or a token as 'not yet' (a content node that exited leaves no trace in the save;
-  the save is right, a skip to it is refused with nothing changed).
-- Final load tests 2026-12-03 00:55-01:18 (the lead; SP/lt/finalseries.ps1 + cand.ps1, keys file and PrintWindow,
-  the screen away). Page-made saves (build/editor.html through SP/lt/pageskip.js) in skip-candidates/final-*, the
-  game's autosaves in tests-20261202/cand-final-*-autosave-*. ALL LOADED. final-end-lf (Lab Fees -> end): finished
-  story, free roam, autosave '(Autosave) The End of the Road', 100 records kept, story 100 %, +0x154 as written
-  (index 134). final-end-real (real autosave -> end, a copy of the real manual save beside it): the game opened
-  the edited save; 121 records kept, story 100 %; the load menu lists both. final-ch2-real (24 records dropped):
-  free roam, HUD, no mission started; autosave 'Discharge Time' 43 %, 45 records kept. final-ch3-real (16 dropped):
-  free roam; autosave 'Welcome to Vice City' 58 % after 2 minutes, when the city's activities opened (151 new
-  nodes, 30 GUIDs). final-ch4-lf: Another Life started by itself (cutscene, runner held), no autosave in 100 s, the
-  load menu still said 'Lab Fees' (index 5 kept: Ocean Beach is not in the table). final-ch5-lf: loaded, runner
-  ticking, autosave 'Starting From Zero' 89 % at once; the game wrote index 90 for it (34a82283, now in menuIndex:
-  13 entries). final-end-real-slot1 (mkskip, slot SARC0001, copies of both real saves beside it): opened; three
-  saves in the load menu; the autosave replaced the copy of the real autosave in SARC0015 (v21 -> v22), as any
-  session does.
+  4 / 5 started their first mission, no autosave seen) and that nothing built by this engine has been loaded (since
+  replaced: the page now reports the final load tests below); the chapter note says chapter 3 kept its mission on
+  offer; a preview whose story % reaches 100 before the end says why (hand-added records the drop keeps: the game
+  counts them too, so the cap stays); e2e checks the header fields after Undo, the stamp of another changed story save
+  and that note. Rejected: missions() reads a mission completed in the session without a record or a token as 'not
+  yet' (a content node that exited leaves no trace in the save; the save is right, a skip to it is refused with
+  nothing changed).
+- Final load tests 2026-12-03 00:55-01:18 (the lead; research/live/lt/finalseries.ps1 + cand.ps1, keys file and
+  PrintWindow, the screen away; outputs SP/lt). Page-made saves (build/editor.html through
+  research/live/lt/pageskip.js) in skip-candidates/final-*, the game's autosaves in
+  tests-20261202/cand-final-*-autosave-*. ALL LOADED. final-end-lf (Lab Fees -> end): finished story, free roam,
+  autosave '(Autosave) The End of the Road', 100 records kept, story 100 %, +0x154 as written (index 134).
+  final-end-real (real autosave -> end, a copy of the real manual save beside it): the game opened the edited save;
+  121 records kept, story 100 %; the load menu lists both. final-ch2-real (24 records dropped): free roam, HUD, no
+  mission started; autosave 'Discharge Time' 43 %, 45 records kept. final-ch3-real (16 dropped): free roam; autosave
+  'Welcome to Vice City' 58 % after 2 minutes, when the city's activities opened (151 new nodes, 30 GUIDs).
+  final-ch4-lf: Another Life started by itself (cutscene, runner held), no autosave in 100 s, the load menu still said
+  'Lab Fees' (index 5 kept: Ocean Beach is not in the table). final-ch5-lf: loaded, runner ticking, autosave 'Starting
+  From Zero' 89 % at once; the game wrote index 90 for it (34a82283, now in menuIndex: 13 entries).
+  final-end-real-slot1 (mkskip, slot SARC0001, copies of both real saves beside it): opened; three saves in the load
+  menu; the autosave replaced the copy of the real autosave in SARC0015 (v21 -> v22), as any session does.
 - Found by that series. Total %: the game's value was 8.003 above ours on every save made from the real autosave
   (its collectables rows are at 100; the old formula 0.5 x story + 0.02 x 986f9d9b + 0.01 x 7f85cc27 + 0.076508
   was fitted on the Lab Fees saves). Now total = 0.5 x story + (source total - 0.5 x source story), from the
@@ -615,10 +668,10 @@ Choice of engine and page design: findings/editorfit.md; chain and gates: findin
   index 90 and the new wording, loaded last (01:17, the real manual save beside it: the edited save opened). The
   fallback above came after that load; the final build's save from the same source (final3-end-real) differs from
   final2-end-real in the header time only (flowdiff).
-  The first start of the series was wasted: the driver's lock test saw no lock screen in front (a remote session
-  with no foreground window at all) and picked the focus-and-keys helper, which sent Alt taps for four minutes.
-  livetest.ps1 now always uses the keys file (gamectl2.ps1); gamectl.ps1 sends nothing without a real foreground
-  window.
+  The first start of the series was wasted: the driver's lock test saw no lock screen in front (a remote session with
+  no foreground window at all) and picked the focus-and-keys helper, which sent Alt taps for four minutes.
+  research/live/livetest.ps1 now always uses the keys file (gamectl2.ps1); research/gamectl.ps1 sends nothing without
+  a real foreground window.
 - Not tested: playing missions by hand after a skip, the rewards of skipped missions, other browsers than Chrome.
   Without dropAhead a hand-added record of a passed mission keeps the hook from adding its backfill / stat (3 ids,
   ~3 % mid-story). The mission index behind +0x154 is known for 13 missions; for any other last mission the load
@@ -630,23 +683,37 @@ allocation, StopFlow effects, async model; exact solver order; what mtl_wake rea
 R primitive (f_14823C); the jump's instance lookup for idle content (a store lookup, no content state); the applier
 ticker (native updatable host); a jump REPLACES the save's in-progress and finished lists; the flow load resumes any
 saved state with a non-zero header.)
-- Live-tested: Route R (17 + 1 passes to chapter 2) and saves built offline (chapters 2-5 and the end) loaded and
-  autosaved; everything past chapter 3 beyond loading (playing on) is still the model's prediction.
-- Route R: whether the map offer disappears after the content-off (0x2B2DB50 not decoded); safety of a pass on a
-  mission whose script runs (no run-time 'started' signal decoded); run-time dictionary offsets (+0x29 / +0x2C); the
+(Answered by the live tests 2026-12-02/03: Route R works live, Lab Fees -> chapter 2 ('Live tests 2026-12-02');
+the run-time dictionary offsets +0x29 / +0x2C (step 1 there); a pass while a mission runs: the game holds the
+runner (+0x20 = 0), the pass is queued, not applied, and ViceHook refuses it (the stall bullets there); saves
+written offline for chapters 2-5 and the end load and the game autosaves on them except at chapter 4 ('Offline
+skip', final load tests); the save the game opens = newest header time, and the load-menu word +0x154
+('Offline skip', (3) and (5)).)
+- After the skip (2026-12-03): playing missions by hand after a skip (only one live pass, Dealer's Choice on a
+  chapter 3 save, was given; past loading, the rest is the model's prediction); the rewards and other writes of the
+  skipped missions' own scripts (money, items, phone contacts, ScriptContentPersistent flags) are not written and not
+  compared with a played save; browsers other than Chrome; the game's mission-list table behind the +0x154 index
+  (13 values known, storyflow.json menuIndex; any other last mission keeps the old name until the first autosave);
+  the Missions list shows a mission finished in the session that left neither a completion record nor a result token
+  as not yet done (a content node that exited leaves no trace in the save), and a skip to it is refused with nothing
+  changed (second review, 'Offline skip').
+- ViceHook: the flow commands are in an uncommitted working tree only (src/flow.cpp), not in a release (0.3.0 has
+  none); the installed DLL is a build of that tree. Not built: a pass armed inside the plugin (frame-exact) in place
+  of the console burst of skiploop.ps1.
+- Route R: whether the map offer disappears after the content-off (0x2B2DB50 not decoded); the
   real-path D247 argument (f_17AE5E inst.+56.+64) vs C; the T5043 stat path (f_288B7C); content name hash for nodes
   outside the 19-node chain (needs the T13046.s0 lookup); effect of the 833d9a19 request natives
   (_0x3A5FF20611E0852E / _0x95B2FC8B4221753B); binder T20563 lifetime.
-- Route J: who updates the dirty T7817 service (candidate e435bf6c T1073.v7 f_2CD25); fade command natives; store
-  ready byte in a live session; what fills T3839's WhenAll collection (T18486.s0); whether anything switches the old
-  offers (BE16EF50 / 3A0F4AB6) and 587765de GUIDs off after the swap; consumer of runner+216 / +224; T2182 s3 name;
-  frame phase of 0x29ED110 / 0x29ED500, pause mask, default of thread+0x39E; GC safety of the native-held set;
-  G_9E25738 non-zero live; ApplyPort option bits 64 / 256 / 512 (flags 32 / 128 / 256), ApplyPort of fea4e5f0 /
-  dd87b432 / 8ea8f71f.
-- Load path / Route S: why t1-t3 fell back to the prologue (one 'flow active' after loading a t3 copy decides); t4's
-  outcome; event mask 12 of _0x06553FFF8EA70F66; what starts f_410279; the game's mission-list table behind the
-  +0x154 index (layout and 13 values known, section above; the save picked at boot = newest +0x20, answered there);
-  PlayerPed vs ScriptInitialSpawn; only 6 of ~745 programs searched for 702d5a0c and reset natives.
+- Route J (never run live; step 3 of the procedure): who updates the dirty T7817 service (candidate e435bf6c T1073.v7
+  f_2CD25); fade command natives; store ready byte in a live session; what fills T3839's WhenAll collection
+  (T18486.s0); whether anything switches the old offers (BE16EF50 / 3A0F4AB6) and 587765de GUIDs off after the swap;
+  consumer of runner+216 / +224; T2182 s3 name; frame phase of 0x29ED110 / 0x29ED500, pause mask, default of
+  thread+0x39E; GC safety of the native-held set; G_9E25738 non-zero live; ApplyPort option bits 64 / 256 / 512 (flags
+  32 / 128 / 256), ApplyPort of fea4e5f0 / dd87b432 / 8ea8f71f.
+- Load path / Route S: why t1-t3 fell back to the prologue (one 'flow active' after loading a t3 copy decides; the
+  newest-header-time rule makes 'another container loaded' likely, note in 'Build stage'); t4's outcome; event mask
+  12 of _0x06553FFF8EA70F66; what starts f_410279; PlayerPed vs ScriptInitialSpawn;
+  only 6 of ~745 programs searched for 702d5a0c and reset natives.
 - Save model: which script sets Discovery 0x80 on a real pass (f_14823C does not); DiscoveryOrder rule and the 0x140
   writer for a newly offered mission; counter 456ae73c/03708456; per-node blocks for new nodes (ScriptAmbientObjective
   #af556d70); whether flag-8 restored nodes set themselves up; the never-in-progress types in play / jump.

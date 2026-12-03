@@ -1,5 +1,9 @@
 # stall_reentry: can the plugin's re-entrant VM calls break the runner, and when are they safe (2026-12-02)
 
+Status 2026-12-03: the verdict holds: the plugin's calls did not cause the stall; the game stopped the runner because
+Building a Life had started by itself (confirmed live the same afternoon, FLOW.md 'Live tests 2026-12-02';
+stall_tick.md). The 'not checked' items stay open. SP (the research scratch folder) is now H:/GTA6/research-scratch.
+
 Key `reentry`. Offline only: VM listings, exe x86 (capstone through `SP/re-flow/img.py`), the two heap snapshots,
 the plugin logs. Nothing was read from or sent to the live game. Scratch: `SP/stall/reentry/` (d.py disassembler,
 refs.py rip-relative xrefs, scan.py pattern scan, eh.py .pdata handler flags, x1-x3.py VM xrefs, statesites.py /

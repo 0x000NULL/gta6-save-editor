@@ -1,5 +1,11 @@
 # jumpruntime: code-backed values for the jump call recipe (2026-12-02, offline)
 
+Status 2026-12-03: code reading, never tested in the game: ViceHook 'flow jump' was built on it (FLOW.md 'Build
+stage'; uncommitted VH tree) but Route J was not run (Route R reached chapter 2 live; the editor now skips
+offline). Corrected since: (b) continuations also resume inline (FLOW.md 'Offline decode'); the ticker not found
+here is native code (ticker.md). 'Only a live test can confirm' is still unconfirmed. SP (the research
+scratch folder) is now H:/GTA6/research-scratch.
+
 Key `jumpruntime`. Builds on findings/jumpcall.md sections 4-7 and jump.md section 1. Everything here was read from
 the exe (`SP/re-flow/img.py`, capstone) and the script listings (`SP/re-vm`); nothing was run in the game.
 Re-check: `python research/pso/jumpruntime_check.py SP` (stdlib; 18 checks, prints ALL OK).

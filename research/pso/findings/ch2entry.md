@@ -1,5 +1,12 @@
 # ch2entry: what the first chapter-2 mission (mtl_wake) needs from the save, and the save delta from Lab Fees
 
+Status 2026-12-03: confirmed in the game (FLOW.md 'Live tests 2026-12-02', final run): the chapter-2 autosave lost
+FlowChapter1 01612dbb and gained FlowChapter2 63f7f2eb, and passing mtl_wake added the backfill ids of section 2.3
+(the game's own e48c934a eab842ac 0094c57a among them). The live run delivered Route P's 17 results with 'flow pass';
+Route J was never run. Section 4's story % guess holds (0.99 per type-1 record, savetruth.md 8); the +0x154 index is
+still not computable from the 132 ids, but 13 values read from game saves are in savetruth.md 8. SP (the research
+scratch folder) is now H:/GTA6/research-scratch.
+
 Offline only (exe, script programs, extracted data, dumped saves). Nothing was run in the game. 2026-12-02, build 1.0.2.1.
 SP = scratch folder, R = REPO/research/pso, W = SP/wf1/ch2entry. Program listings in SP/wf1/scripts/*.asm (17ca1d94 =
 gamemodes, 0e8e47d1 = gamemodes.story000, b63fe7d7 = mission framework), W/motelwakeup.asm (new, `dumpall.py 2ac6bea2`).

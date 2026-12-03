@@ -1,5 +1,11 @@
 # branch — behaviour classes of the branch / condition node family (offline, 2026-12-01)
 
+Status 2026-12-03: still holds; the content behaviour T4883 and the GUID -> mission map (table C) are what
+storyflow.json and REPO/storyskip.js use. The last open point of section 9 is answered: a bare PostNodeEvent writes no
+completion and no result tokens (FLOW.md corrections), so the live skip of 2026-12-02 called the result handler
+f_14823C instead ('flow pass', resultcall.md), and its passes wrote what the game writes. SP (the research
+scratch folder) is now H:/GTA6/research-scratch.
+
 Build 1.0.2.1. Sources: script programs 08d17348 (runtime library), 17ca1d94 (flow node types and
 behaviours), 5b5eeffe (story000), the exe image, extracted story000 data, four dumped saves. Nothing was run
 in the game. SP = scratch folder, REPO = save editor repo. GUESS = not proven.

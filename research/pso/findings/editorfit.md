@@ -1,5 +1,11 @@
 # editorfit: putting the story skip into the browser editor and a Node CLI (2026-12-02)
 
+Status 2026-12-03: built on this plan and deployed (REPO commit a019ede; the page's Missions tab). Engine A was
+taken as recommended, but its planner is fullchain.md's goalsim, not skipdrive's lazy planner, and the chain comes
+from fullchain.json, not from storydeps. The data script is research/pso/storyflow_build.py. Section 6 (added) says
+what the page does now and what of sections 2-5 was built or dropped; the load tests are in FLOW.md 'Offline skip,
+the editor and its load tests'. SP (the research scratch folder) is now H:/GTA6/research-scratch.
+
 Question: how does the story skip (every mission in flow order, its state, "skip story to here") go into
 `build/editor.html` as one implementation that a CLI shares? Measured on the six real saves; nothing was written
 outside `SP/eg/editorfit/` and this file. Scripts: `SP/eg/editorfit/cmp.js` (candidates vs real saves),
@@ -150,6 +156,9 @@ report = {passes: [[node, code]], posts: [[node, port]], added: {active, finishe
 
 ## 4. Data pipeline
 
+Later (2026-12-02): built as `python -I research/pso/storyflow_build.py <SP> storyflow.json`; storyblob_build.py
+does not exist. Its inputs and asserts differ from the list below (section 6).
+
 - `REPO/research/pso/storyblob_build.py <SP> <out REPO/storyflow.json>` (stdlib, `python -I`) writes the blob from:
   a47.json (nodes, links, types, max, components, root), wf1/branch/props.json (the 15 properties), wf1/structure/store2.json
   (timer h/m/s and component token), wf1/branch/guidinfo.json (content name / kind), flowfacts.json (nodeTypes exec,
@@ -183,6 +192,53 @@ report = {passes: [[node, code]], posts: [[node, port]], added: {active, finishe
     MAC).
 - Load test in game (by hand): the mkskip outputs for chapter 2..5 starts and the end, under
   H:/GTA6/save-backups/skip-candidates/.
+
+## 6. What was built (2026-12-03)
+
+Built as planned: `REPO/storyskip.js` (no Node or DOM, UMD tail), embedded by mkeditor.py as `/*STORYSKIP*/` and
+`/*STORYFLOW*/`; lossless numbers through `JSON.rawJSON` with the round-trip throw; mkch2's invariants as the
+module's `verify()`, run on every result (mkch2.js keeps its own copy); `test/mkskip.js` writing only to a folder
+directly under H:/GTA6/save-backups/skip-candidates; `test/skiptest.js`; `test/e2e.js` with gamecheck.py on its
+output.
+
+Changed against sections 2-5:
+- Planner and chain: fullchain.md's goalsim with R16 (`play()`, `raceFirst()`) over a build-time chain of 93 steps
+  (fullchain.json's 91 plus Ambulance Chaser and Caught Slipping); missions not in the chain sit after the last
+  chain step they require. storyflow.json also carries the mission table (266), the chapters and `menuIndex`.
+- API: `load, read, verify, play, skip, complete, replay, missions, aheadOf, menuWord`; `missions(G, texts)` takes
+  the texts; `skip(G, texts, target, opts)` with target a content node, a mission id, 'chapter N' or 'end' and opts
+  `ending`, `epilogue` (default on), `passTarget`, `dropAhead`. The report holds the passes, pushes, completions
+  added and removed, records ahead, `storyPct`, `totalPct`, `headerPct`, `label` and `notWritten`, not a
+  `completionDelta`; `bumpCompletion` is not used.
+- Blocks: six, not five: ScriptContentPersistent c5c89169 too (the flags the graph's 933d1311 nodes set).
+- 'Start of chapter N' stops when the chapter's first chain step is on offer (no passTarget); 'End of story' passes
+  the epilogue too.
+
+The page (Missions tab under 'Story & missions'):
+- Which save: the story save with the newest header time (blob 0 +0x20). 'Save files' marks it; the other story
+  saves offer 'Edit this save instead'.
+- Actions: 'Start of chapter N' for each later chapter, 'End of story', the Protective Custody outcome (first /
+  second), 'Skip story to here' on missions not yet reached, 'Complete' on missions on offer. Each shows a preview
+  (missions passed, what is on offer then, records +/-, completion %, what a skip does not give) before 'Apply';
+  Undo works only while the save is as the skip left it.
+- Header: when the records change, +0x158 = the report's `headerPct` (story %, the total % once the story is
+  complete), the label '(Autosave) ' + the last mission's title, +0x154 = `StorySkip.menuWord`. On download every
+  story save rebuilt with changes gets the current time (the one being edited now, others now - 1 s), so the game
+  opens the edited one (savetruth.md 8).
+- Records ahead of the story: when the save has records added by hand ahead of the story, the preview shows a
+  checkbox, ticked by default, that removes the ones still ahead after the skip (`dropAhead`, savetruth.md 8);
+  expert mode tags such missions 'record only'.
+- 'mark done' (record only) is in expert mode only ('Completion records by hand'); the plain list with 'mark done'
+  shows only when the engine cannot read the save.
+- 'How far this is tested' names only what loaded: page-made saves of 3 December 2026 (the end and the starts of
+  chapters 2 to 5, from chapter 1 saves, one with records added by hand); not tested: playing missions after a skip,
+  the rewards of skipped missions, browsers other than Chrome.
+
+Dropped: engine B (as recommended); the storydeps-ordered chain; `bumpCompletion(completionDelta)`; the build's
+asserts against skipdrive (storyflow_build.py asserts the graph against runner_sim.Graph and mapdata_deps.G, and
+checks the chain against SP/eg/fullchain/chain_ch2_end.json when present). Tests: skiptest (a)-(g) compare against
+the game's own saves of 2026-12-02 instead of Jaccard thresholds alone; e2e gives 48 ok on the Lab Fees test saves
+and 49 ok on the real saves (2026-12-03).
 
 ## What was checked and what was not
 

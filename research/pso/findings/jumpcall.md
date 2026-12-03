@@ -1,5 +1,10 @@
 # jumpcall: the built-in flow jump, who uses it, and how native code could call it (2026-12-02, offline)
 
+Status 2026-12-03: code reading; the recipe of section 5 (updated in jumpruntime.md) was built as ViceHook 'flow jump'
+(uncommitted VH working tree) but never run: Route R ('flow pass') reached chapter 2 live on 2026-12-02 and the editor
+now skips offline (REPO/storyskip.js). The live checks of section 7 were not done. SP (the research scratch folder)
+is now H:/GTA6/research-scratch; the full rpf-story000 and rpf-packs extracts searched in section 2 were not copied.
+
 Key: `jumpcall`. Program ids: `08d17348` = shared runtime (listing `big.asm`), `17ca1d94` = story flow types
 (`flow.asm`), `5b5eeffe` = story000 (`story000.asm`), `0e8e47d1` = story library (no listing; use
 `vmdis.py 0e8e47d1 0x<off>`), `b6cb0ceb` = core collections library. "VM field +X" = object offset +8+X.

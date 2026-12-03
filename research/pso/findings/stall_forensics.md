@@ -1,5 +1,11 @@
 # stall_forensics: what the two heap snapshots of the 2026-12-02 runner stall say
 
+Status 2026-12-03: confirmed in the game the same afternoon (FLOW.md 'Live tests 2026-12-02', cause of the stall):
+Building a Life had started by itself, and while a mission runs the game stops the runner (+0x20 = 0, read live in 3
+sessions), stops autosaving and refuses manual saves. ViceHook 'flow pass' / 'flow post' now refuse while +0x20 is 0,
+and the driver passed such missions in a burst before they start. The snapshots are in SP/lt
+(H:/GTA6/research-scratch/lt).
+
 Key `forensics`. Offline only: snapshot files, VM listings, plugin logs. Nothing was read from or sent to the live game.
 Snapshots: `SP/lt/heap` (STALLED, 13:21) and `SP/lt/heap2` (REVIVED, 13:24, after `flow stop` + `flow start`), one region
 0xFAB2C0000 (13.6 MB) each. No object of interest moved between the two: runner, context, controller, API, binder,

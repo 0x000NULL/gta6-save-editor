@@ -1,5 +1,12 @@
 # loadpath: what the game does with a save's story state on load; why the 2026-11-30 transplants fell back
 
+Status 2026-12-03: sections 1-2 stand; saves built offline loaded and resumed (savetruth.md 5, FLOW.md 'Offline skip,
+the editor and its load tests'). Settled since: the game opens the story save with the newest header time (blob 0
++0x20; file times do not matter), and the load menu reads +0x154, showing bits 24-18 (story %) as section 3 inferred,
+or the total % when they are 127 (savetruth.md 8). That answers section 6's '+0x20 time' row and, in section 7, which
+save the game loads and who reads +0x154. Why t1-t3 fell back to the prologue is still open (FLOW.md 'Not solved').
+SP (the research scratch folder) is now H:/GTA6/research-scratch.
+
 Key `loadpath`, 2026-12-02, offline only (no game, no emulator, nothing written outside this repo's research folder
 and `SP/wf1/loadpath/`). `SP` = the research scratch folder. Programs: 08d17348 = flow runtime (`SP/re-vm/big.asm`),
 17ca1d94 = story flow types (`flow.asm`), e435bf6c = service host. "store" = IFlowState 08d17348:T15219, implemented

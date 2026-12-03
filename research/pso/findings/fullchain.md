@@ -1,5 +1,12 @@
 # Full story chain: Lab Fees / chapter 2 to the end of the story (2026-12-02, investigator 'fullchain')
 
+Status 2026-12-03: the chain holds. REPO/storyskip.js plays it offline (goalsim = `play()`, runner_sim =
+`Runner`) from storyflow.json, which carries these 91 steps plus two walkthrough extras (93; section 7), and the
+saves it built loaded in the game: the end of the story from Lab Fees and from the real autosave, and the starts of
+chapters 2 to 5 (FLOW.md 'Offline skip, the editor and its load tests'). The planner needed one more rule, R16
+(`raceFirst`, section 2). Missions were not played by hand after a skip; which ending is which is still not known.
+SP (the research scratch folder) is now H:/GTA6/research-scratch.
+
 Machine form: `research/pso/fullchain.json` (end, 91 steps, choices, gates, postGame, walkthroughCheck).
 Programs (scratch folder, `SP/eg/fullchain/`): `goalsim.py` (the player), `lfrun.py` (whole story from Lab Fees),
 `altcheck.py` / `altlf.py` (other result codes), `condcheck.py` (flag / token tests flipped), `gatecheck.py` (each pushed
@@ -42,6 +49,14 @@ b580be59; 0 wrong) and adds 39 of the 42 the game added (missing 2cbfe00d, ba77d
 reach; 954f931d: no graph node writes it) plus 1 extra (1827915e); without the rule 14 extra tokens.
 Limitation: `Search.need` memoises results cut by a graph cycle (the exact version is exponential: >10 min), so a goal far
 away can look unreachable; the chain steps keep every goal near, and every run below reached the end.
+Later (2026-12-02, engine build): rule R16, `raceFirst(G, r, Sr, x, p, done)` in storyskip.js. Before the planner
+delivers a result it tries it on a copy of the runner. When the result lets an instant node cancel (list B) a world
+node that, firing, would cancel that node in turn, and the world node can fire by world pushes alone (no content
+result, no hold, no stateful gate, cost below `C_PASS`), those pushes go first, each at most once. It rests on one
+race in the game's saves (keep-v117 .. keep-CHAPTER2: timer B3806E76 and message 1A8666A0 fired and ended BDCE1EA0
+before Home Sweet Home; without the rule the texts toward Maritime Disputes die). It cleared 6 of the 12 skiptest
+failures of that day. It also fires before Making Gainz (518DFA76) in chapter 5 and end skips, which no game save
+shows.
 
 ## 3. Results of the simulation
 
@@ -133,6 +148,9 @@ The real post game will differ by everything the lazy world did not fire (side c
 - Walkthrough missions the chain does not need: mtl_ambul Ambulance Chaser, mtl_check Play Nurse
   (one of three alternatives), bil_red Caught Slipping (plus int_prolo / int_cred / int_chase / com_kbos_shop, done
   before Lab Fees).
+  Later (2026-12-02, engine build): storyflow.json's chain has mtl_ambul (before Girls' Trip) and bil_red (after
+  Credit Check) as extra steps (research/pso/storyflow_build.py `EXTRAS`): without them the skip let Ambulance Chaser
+  time out into its aftermath version and Caught Slipping's window close. The planner passes them when reachable.
 - Chain steps the walkthrough lacks: Pipework, Down to Earth, Overnight Charges, flowtask Just Moved In, storymission
   #0f9ed9c2 (E825169C), flowtask Behind on Payments, Here Kitty Kitty, Car Service, hangout #62d1ddec (6D872CB6).
 
@@ -147,6 +165,10 @@ Not checked: anything in game after step 18; whether the real game starts later 
 heist / payment / objective systems' own save data; which ending is which; post-game behaviour with no FlowChapter
 token; components the simulator cannot evaluate (52b05455, 3ca0f5d9, 1c899472, 1df04884, c35fdab1, restricted mode).
 Every result above is runner_sim's model, whose live score so far is 34/35 removals and the 18-result chapter-2 run.
+Later (2026-12-03): saves built on this chain loaded in the game (status above). At load the first mission of
+chapter 4 (Another Life) started by itself every time, and Bird in the Hand (chapter 5) once; on a skipped chapter-3
+save one more result (Dealer's Choice, `flow pass`) was given live and the story went on. Still not checked: playing
+on by hand after a skip, the heist / payment / objective data, which ending is which, the post game.
 
 ## 9. The 91 steps (from Lab Fees; ch = chapter at the time of the result; gates = world pushes since the previous result, required ones in brackets, non-world kinds named)
 

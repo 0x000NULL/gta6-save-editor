@@ -1,5 +1,10 @@
 # web: public walkthrough research, chapter 1 -> 2 (2026-12-02)
 
+Status 2026-12-03: a record of the public sources, kept as such. The flow data settled two of its points: Pipework
+needs Lab Fees OR Unwanted Attention (merge D3EA08DD), and Feng Shui does not wait for Island Dreams (FLOW.md
+'Offline decode', ruled out). The skip follows the flow's chain (fullchain.md), not walkthrough order.
+SP (the research scratch folder) is now H:/GTA6/research-scratch.
+
 Method: ~190 pages fetched earlier (list with URLs: SP/wf1/web/sources.tsv; text in SP/wf1/web/txt; derived tables
 SP/wf1/web/table_ch12.md, labels_vs_gametext.txt; order file findings/web_order.txt). Sources: PowerPyx per-mission pages
 (requirement line each), gta.wiki infoboxes ("Unlocked by"/"Unlocks"), GTABase, IGN wiki, VGC, Beebom, Dexerto.

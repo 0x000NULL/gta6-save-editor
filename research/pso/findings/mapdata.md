@@ -1,5 +1,11 @@
 # mapdata: the story dependency graph, and what has to happen between Lab Fees and chapter 2
 
+Status 2026-12-03: confirmed in the game: the 17 results of section 3, delivered live with 'flow pass' on 2026-12-02,
+put mtl_wake A03CE927 on offer (FLOW.md 'Live tests 2026-12-02'). The knock-out chain does not reach the end of the
+story (it misses OR-alternatives, fullchain.md 2); fullchain.md's goalsim, now `play()` in REPO/storyskip.js, replaced
+it for the skip. Section 6's last limit does not apply to the live run: 'flow pass' writes completions and tokens.
+SP (the research scratch folder) is now H:/GTA6/research-scratch.
+
 Offline only (exe, script programs, extracted data, the four dumped saves). Nothing was run in the game.
 SP = scratch folder, REPO = save editor repo, W = SP/wf1/mapdata. Date: 2026-12-02. Build 1.0.2.1.
 

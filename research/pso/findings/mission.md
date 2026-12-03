@@ -1,5 +1,11 @@
 # mission: the life cycle of a mission as content (offer, marker, result, what a pass writes)
 
+Status 2026-12-03: sections 0-2 stand. Section 3's ways to a pass were replaced by the content node's result handler
+f_14823C ('flow pass', resultcall.md), used live on 2026-12-02. Section 8's first item is answered for the completion
+record and stat 702d5a0c (ch2entry.md 2, passwriter.md); the real-pass writer of Discovery 0x80 is still open. The
+offer file under SP/rpf-story000 was not copied to H:/GTA6/research-scratch (only three story000.rpf assets were):
+extract it again with vicerpf.
+
 Study `mission`, 2026-12-02, offline only (no game, no emulator). Resumed from an unfinished attempt of
 2026-12-01 (tools `mission_*.py`, scratch `SP/wf1/mission/`). Everything below was re-checked in this run unless it
 says otherwise. `SP` = the scratch folder, `R` = `REPO/research/pso`.

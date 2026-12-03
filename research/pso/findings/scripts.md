@@ -1,5 +1,9 @@
 # scripts: script programs vs the story flow (2026-12-01, finished 2026-12-02, offline)
 
+Status 2026-12-03: stands. Of the open points, where ScriptGameCompletion gets its entries was found later (17ca1d94
+T1067 -> T5558, ch2entry.md 2, passwriter.md); who calls the jump is still open. The scratch folder venv named under
+'Tools' (SP/venv) was not copied to H:/GTA6/research-scratch: the numpy tools need a new venv with numpy.
+
 Scope: the 745 v111 programs of `story000_script.rpf/6f50e302767e8a04.rpf` (= `levels/americas/script/script_story000_master`),
 plus raw sweeps of the other script-archive files (2,309 + 13 + 1,012 `.zmt`, the `.zdatb`, the two files of
 `script.rpf/1226fe4ecee1c07e.rpf`). Everything below was checked with the tools named; "NOT CHECKED" / "UNKNOWN" mark the rest.

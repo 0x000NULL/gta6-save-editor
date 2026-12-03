@@ -1,7 +1,14 @@
 # savetruth: what the game writes when missions pass (measured 2026-12-02)
 
+Status 2026-12-03: sections 1-7 stand as measured, except two rules that later saves corrected: story % counts type-1
+records only and stops at 100, and total % is no longer the fitted formula of section 4 (section 8). Section 8
+(added) also has the token order, Discovery at the end of the story, records ahead of the story, the header time
+and the load-menu word. The writer of section 6 is `write()` in REPO/storyskip.js; saves it built loaded in the game
+(FLOW.md 'Offline skip, the editor and its load tests').
+
 Investigator `savetruth`. Read only: the game's own saves of today's live skip, the console log, the two loaded
-candidates. Rules in machine form: `research/pso/saverules.json`. Scripts and outputs (scratch, may be cleared):
+candidates. Rules in machine form: `research/pso/saverules.json`. Scripts and outputs (scratch; since 2026-12-03 in
+SP = H:/GTA6/research-scratch, kept):
 `SP/eg/savetruth/` = `truth.py` (raw model per step), `truth2.py` (model anchored on the live listings + world oracle),
 `tokens.py`, `listings.py`, `statdiff.js`, `statclass.js`, `hdr.js`, `dumps/*.json`, `steps*.txt`.
 
@@ -172,3 +179,54 @@ extrapolation: special completion cases, Discovery of later chapters, whitelist 
 whether a save missing the (c) blocks plays on correctly; the +0x154 idx table; the 6-7 residual flow nodes; whether
 the 21 fea4e5f0 token writers actually ran in their step; the 52b05455 set contents; what writes the ScriptContentPersistent
 keys and the money / counter stats.
+
+## 8. Later rules (2026-12-02 evening to 2026-12-03: engine build, reviews, load tests)
+
+Where these were found: FLOW.md 'Offline skip, the editor and its load tests (2026-12-02)'. Code: REPO/storyskip.js
+(`write()`, `verify()`, `aheadOf()`, `menuWord()`), data REPO/storyflow.json, tests test/skiptest.js and
+`test/mkskip.js --selftest`.
+
+- **Token order** (rule 8 of section 6). The game's ContentTags list follows the slot order of a 512-slot table with
+  linear probing: a token goes to slot `token & 0x1ff`, or to the next free slot when that one is taken. That explains
+  the CH2 exception of section 3: in keep-CHAPTER2-v130, 63f7f2eb (slot 0xeb) sits behind 157bc6eb (0xeb) and 046378ec
+  (0xec). `verify()` accepts that order (and the plain bucket order `write()` produces); it finds nothing in the 11
+  game saves of skiptest (e).
+- **Discovery at the end of the story** (rule 9). When the skip ends the story (token eb86f9e1 FlowChapter5Complete
+  is new), a mission still on offer is 0x40, not 0x140: `write()` lowers an existing 0x140 entry of an offer kind and
+  writes new offers as 0x40. Evidence: Thrillbillies 03cdad54 is 0x40 in all six game autosaves written after loading
+  an end save that had it 0x140, and 0x140 mid-story. Passed missions in `NO_DISCOVERY` get no entry: f59bc26a and
+  3c9b93b4 (none in the live run, section 3) and 04914e8d, 0044803f, 9530ab91 (the game dropped their 0x1c0 at load).
+- **Records ahead of the story.** A completion record does not prove that a mission ran: the editor's old 'mark
+  done' wrote records only (the real Gone Fishing saves hold 62 / 63 records, nearly all added that way; the Lab Fees
+  save 4). `aheadOf(G, S)` = the type-1 records of the mission table whose content is in progress now or is activated
+  on the planner's way to the end from this state, played without looking at those records (a chain step counts as
+  done only when all its contents finished); ids the pass hook adds beside a record that is not ahead (backfill,
+  Ocean Beach adds) are not ahead. The 'already done' refusal, the chain and `missions()` ignore them. A pass whose
+  record exists keeps that one entry and the hook adds nothing (the game's Has(id) rule). Option `dropAhead` (the
+  page's checkbox, ticked by default; `mkskip --drop-ahead`): a record ahead of a mission the skip passes counts as
+  not there, so the hook writes that pass in full (stat 702d5a0c, backfill, Ocean Beach adds), and after the skip
+  the source's records still ahead (`aheadOf` on the result) are removed, never one the skip passed. The chapter 2 /
+  3 skips from the real saves remove 24 / 16 records; both loaded (FLOW.md, final load tests).
+- **Header time.** The game opens the story save with the newest header time: Unix seconds at blob 0 +0x20 = blob 1
+  +0x10 (5 saves); file times do not matter. An edited save with its old time lost to a newer real autosave; the
+  same save stamped 'now' won. savecore `buildContainer` writes `c.newTime`; mkskip stamps now, the page stamps every
+  story save it rebuilds with changes (the one being edited now, the others now - 1 s).
+- **Load-menu word +0x154** (rule 10; blob 1 +0x18 mirrors it). The load menu reads this word, not the label or
+  +0x158: bits 31-25 p(total %), bits 24-18 p(story %), p(x) = min(127, round(1.27 x)) (127 when x >= 100: the menu
+  then shows the total %), bits 15-8 the index of the last completed mission (stat 702d5a0c) in the game's mission
+  list, bits 17-16 and 7-0 zero (`menuWord()` keeps the source's bits there). Index values read from game autosaves
+  (storyflow.json `menuIndex`; 62131f35 from the live notes only): 62131f35 1, 03da4607 2, 2d7d2164 5, c8513199 8,
+  420623af 18, 1a05c1ab 20, f59bc26a 21, 3c9b93b4 22, 44457a80 35, d1e3e73e 36, 34a82283 90, 9530ab91 134,
+  3aa96629 142. For any other last mission `menuWord()` keeps the source's index, so the menu shows the old mission
+  name until the game's first autosave. The table behind the index is not found. skiptest (f) rebuilds the word of
+  every game autosave (slot SARC0015) under tests-20261202 whose last mission is in the table, from its own stats
+  (50, and 1 skipped, on 2026-12-03).
+- **Story % and total %** (rule 6; replaces the formulas of section 4). Story % = min(100, float32(0.99 x completion
+  records of type 1)) (`$0x56a4ee91` = 1 only; the real autosave has a type-2 record 610ac10e), 100 once the story is
+  complete (token eb86f9e1), and from then on header +0x158 holds the total % instead of the story % (the game's end
+  autosaves). Total % = float32(0.5 x story % + rest); rest = d3526971.00000000 - 0.5 x d3526971.ae6e9c22 of the
+  source save (its own total and story rows), but never less than the old fitted terms 0.02 x 986f9d9b + 0.01 x
+  7f85cc27 + 0.076508. The fallback is for a story row raised by hand without its total (the real manual save: story
+  61.38 beside total 1.545). The rest rule equals the game's autosave to 1e-5 on final-end-lf, final-end-real and
+  final-ch2-real; the old formula was 8.003 low on every save made from the real autosave. Both rows are written only
+  when the completion list changes (the game recomputes them on load).

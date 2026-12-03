@@ -1,5 +1,8 @@
 # names: human names for flow nodes and the remaining hashes
 
+Status 2026-12-03: stands as written (not revisited; nothing in FLOW.md contradicts it). SP (the research
+scratch folder) is now H:/GTA6/research-scratch.
+
 Key `names`. Everything here is offline analysis of files on disk (graph asset `a47ff4c987bc8103.zmt`, metadata `dada722e47deec15.zmt`,
 message registry `52fdc36226b76ab0.zmt`, content database `2df2f9204443fc32.zdatb`, English text pickle). Nothing was run live.
 This file finishes the earlier, cut-off attempt; its tools and outputs were re-checked as stated below.

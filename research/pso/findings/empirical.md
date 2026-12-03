@@ -1,5 +1,9 @@
 # empirical - propagation rules inferred from data only
 
+Status 2026-12-03: a data-only cross-check of 2026-12-01, kept as such. The code-read runner (runner.md,
+runner_sim.py, the Runner of REPO/storyskip.js) replaced it and was confirmed live on 2026-12-02. The baked-in default
+scratch folder of empirical_replay.py is now H:/GTA6/research-scratch.
+
 Angle: independent cross-check. Not used: disassembly, SP/re-vm/NOTES.md runner section, other agents' findings.
 Used: SP/live-rounds.json, SP/a47.json (link lists A/B, node types, '#b5184450', properties ced85689 / e64e0807),
 SP/flowsum.py saves (in-progress rows with ActivationCount + flags, finished list 'act'), SP/vclog-copy.txt, SP/dada.json ('#3ed8929d').

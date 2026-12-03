@@ -28,31 +28,67 @@ Node 24 for the tests, and the game dump at
 `H:\GTA6\GTA6.Xbox.v1.0.2.1\game_scarlett_master.exe` (the path is in `native.py`,
 `wbaes.py`, `reach.py`).
 
+SP, the research scratch folder, is `H:/GTA6/research-scratch`: a copy (2026-12-03) of the session folder the story
+flow was decoded in. The research notes' "SP", "the scratch folder" and "the research scratch folder" mean it. It holds
+`a47.json` (the flow graph), `dada.json`, `m52.json`, `alltext.pkl`, `flow/` (save dumps), `wf1/` (workflow results,
+verdicts, script listings), `re-vm/` (script VM listings and tools), `re-flow/`, `eg/` and `eg2/` (the editor rounds;
+`eg/editor/saves/...` is the Lab Fees test save, SARC0015 v92), `lt/` (live-test outputs, logs, screenshots, heap
+snapshots), `stall/`, `review3/`, the vicerpf extracts `rpf-story000_script/`, `rpf-script/`, `rpf-common/`,
+`rpf-data/`, and three assets of story000.rpf under `rpf-story000/story000.rpf/` (`98b264c880a63667.rpf` the flow
+graph archive, `4eb207b7227d3a40.zmt`, `f79fe4b91a3cb06a.zmt`). Not in it, to be extracted again with vicerpf from
+the game files when needed: the full story000.rpf (25 GB), `rpf-packs`, `rpf-core_restofworld`,
+`rpf-core_restofworld001`, `rpf-story000_restofworld`. Not copied either: the Python venv and a third-party ScriptHook
+clone. The scripts in `research/pso` and `test/` default to SP or take it as an argument or as the environment
+variable `SP`.
+
     python mksnap.py        # runs the signer natively + in the Python interpreter -> wbsnap.json (~5 min)
     python jsgen.py         # wbsnap.json -> wbsign.js (the signer compiled to JS)
     node wbtest.js          # wbsign.js against the native signer's 40 vectors
-    python -I research/pso/storyflow_build.py <SP> storyflow.json   # the story skip's data; mkeditor needs it (see below)
-    python mkeditor.py build/editor.html                  # embeds storyskip.js and storyflow.json too (page ~2.9 MB)
-    node coretest.js <saves root>/0009000000000001/00000000-0000-0000-0000-00007952987a
-    node test/e2e.js build/editor.html <same saves dir>   # headless Chrome: every tab, edits, rebuild; on a save before
-                                                          # chapter 2 (e.g. Lab Fees) also a story skip to chapter 2 through
-                                                          # the Missions tab, compared with storyskip.js's own output
-    python gamecheck.py test/out-story-0 test/out-story-1  # the game's own load checks, run natively
-    python gamecheck.py test/out-story-skip-0 test/out-story-skip-1   # the same on the e2e story skip's output
+    python -I research/pso/storyflow_build.py H:/GTA6/research-scratch storyflow.json   # the story skip's data
+    python -I mkeditor.py build/editor.html   # embeds storyskip.js and storyflow.json too (page ~2.9 MB)
+
+Tests, with two saves dirs that hold what they need (the Lab Fees test saves, and the real saves as they were
+before the end-of-story tests):
+
+    LF=H:/GTA6/research-scratch/eg/editor/saves/0009000000000001/00000000-0000-0000-0000-00007952987a
+    REAL=H:/GTA6/save-backups/real-saves-20261203-before-endgame/0009000000000001/00000000-0000-0000-0000-00007952987a
+    node coretest.js $LF                    # every container round-trips; writes out-story-{0,1}
+    node test/e2e.js build/editor.html $LF    # headless Chrome: every tab, edits, rebuild, and (both saves are before
+    node test/e2e.js build/editor.html $REAL  # chapter 2) a story skip to chapter 2 through the Missions tab,
+                                              # compared with storyskip.js's own output; leaves
+                                              # test/out-story-{0,1} and test/out-story-skip-{0,1}
+    python -I gamecheck.py test/out-story-0 test/out-story-1            # the game's own load checks, run natively
+    python -I gamecheck.py test/out-story-skip-0 test/out-story-skip-1  # the same on the e2e story skip's output
 
 The saves dir holds one folder per container, as VIctory keeps them: `SARC00NN~<16 hex>/vN/{0,1,manifest}`,
 `Player~…/vN/…` and `SettingsProfileSettings~…/vN/…`.
 
-Story skip (`storyskip.js`, data `storyflow.json`; SP = the research scratch folder with `a47.json`, `wf1/`, `alltext.pkl`):
+Story skip (`storyskip.js`, data `storyflow.json`):
 
-    python -I research/pso/storyflow_build.py <SP> storyflow.json   # graph, behaviours, chain to the end, missions (~1 MB)
-    node test/mkskip.js --selftest                                  # checks catch tampering; a no-op skip changes nothing
-    node test/skiptest.js                                           # engine vs the game's own saves of 2026-12-02 + candidate 'play'
-    node test/mkskip.js <save dir> <target> H:/GTA6/save-backups/skip-candidates/<name> [--slot SARC0009] [--label TEXT] [--ending A|B] [--pass] [--drop-ahead]
-                                                                    # target: content node hex, mission id, 'chapter N' or 'end'
+    python -I research/pso/storyflow_build.py H:/GTA6/research-scratch storyflow.json   # ~1 MB
+    node test/skiptest.js             # engine vs the game's own saves of 2026-12-02 + candidate 'play'
+    node test/mkskip.js --selftest    # checks catch tampering; a no-op skip changes nothing
+    node test/flowdiff.js --selftest  # the four real passes (Gone Fishing .. Lab Fees) show what save.md documents
+    node test/flowdiff.js <dir A> <dir B>   # field-by-field diff of two story saves (folders holding 0 and 1)
+    node test/mkskip.js <save dir> <target> H:/GTA6/save-backups/skip-candidates/<name>
+        [--slot SARC00NN] [--label TEXT] [--ending A|B] [--pass] [--no-epilogue] [--drop-ahead]
+        # target: content node hex, mission id, 'chapter N' or 'end'; writes only under skip-candidates
 
-Then copy `build/editor.html` to `projects.ethanaldrich.net/site/gta6-save-editor/` and
-deploy that folder (see that repo's README; this page is not under its standing approval).
+`storyflow_build.py` reads from SP `a47.json`, `wf1/branch/props.json` and `guidinfo.json`,
+`wf1/structure/store2.json`, `wf1/ch2entry/completion_filter.json`, `alltext.pkl`, `eg/fullchain/chain_ch2_end.json`;
+from the repo `research/pso/flowfacts.json`, `fullchain.json`, `storydeps.json`, `missiontext.json`,
+`missionorder.txt`.
+`test/skiptest.js` reads SP (`eg/editor/saves`, `lt/v94`, `eg/savetruth/listings.json`),
+`H:/GTA6/save-backups/tests-20261202` (keep-* and cand-*-autosave-*), `skip-candidates/_prev-before-engine-fix`,
+`ch2-candidates/play` and the real saves backup above; `test/flowdiff.js --selftest` reads SP (`newzip/`,
+`e2e-saves/`, the Lab Fees save) and `H:/GTA6/save-backups/{chapter1,openworld}-2026-11-30` and `test-slots`.
+
+Deploying: copy `build/editor.html` to `projects.ethanaldrich.net/site/gta6-save-editor/` and deploy that folder with
+the steps in that repo's README ("GTA VI save editor"). Each deploy of this page needs the owner's OK; the site's
+standing approval does not cover it. Deployed 2026-11-30 (first) and 2026-12-03 07:10 (Missions tab and story skip;
+the live page is the build of commit a019ede: 2,885,020 bytes, sha256 7ba88ea6…5b61055c). Not deployed yet: five
+help texts corrected later that day (no change in behaviour; today's `build/editor.html`, 2,885,392 bytes, sha256
+d336b68a…3d941dc9, differs from the live page in those five lines only).
 
 ## Inputs that are never committed
 
@@ -70,7 +106,13 @@ Game-derived, kept beside the scripts and ignored by git. Back them up.
 | `blockstruct.json` | story block hash -> its struct | `schema/match.py` |
 | `wbsnap.json`, `wbsign.js`, `savecore.js` | build outputs | `mksnap.py`, `jsgen.py`, `mkeditor.py` |
 | `missionorder.txt` | missions grouped into story chapters and side threads, in play order | by hand, from the gtascoop.com and promptowy.com walkthroughs; every id in `missiontext.json` must appear once |
-| `storyflow.json` | the story flow data `storyskip.js` runs on: graph, node behaviours, chain New Game -> end, missions in flow order. `mkeditor.py` embeds it in the page, so the page cannot be built without it | `python -I research/pso/storyflow_build.py <SP> storyflow.json` (inputs: SP `a47.json`, `wf1/branch`, `wf1/structure/store2.json`, `wf1/ch2entry/completion_filter.json`, `alltext.pkl`; repo `research/pso/fullchain.json`, `storydeps.json`, `flowfacts.json`) |
+| `storyflow.json` | the story skip's data; `mkeditor.py` embeds it, so the page needs it | see "Building" |
+| `missiontext.json` | mission hash -> [id, name, description] | `names/mkmissions.py` (usage in its head) |
+| `collectibles.json` | collectible sets and items | `names/mkcollectibles.py` (usage in its head) |
+| `vehparts.json` | vehicle parts by slot, with names | `schema/vehparts.py` (usage in its head) |
+| `research/pso/flowfacts.json` | flow node behaviours and rules | `python research/pso/flowfacts_build.py <SP>` |
+| `research/pso/fullchain.json` | the 91-step chain Lab Fees -> end | `SP/eg/fullchain/build.py` |
+| `research/pso/storydeps.json` | what each mission node needs | `python research/pso/mapdata_deps.py <SP> all` |
 | `itemnames.json` | inventory item hash -> English name (738 of 28,029 items) | `names/mkitems.py <0691181643bace08.bin> <story000.rpf/4eb207b7227d3a40.zmt> itemnames.json` |
 
 ## Files
@@ -79,13 +121,32 @@ Game-derived, kept beside the scripts and ignored by git. Back them up.
 - `signer.py`, `x86i.py`: the native signer and a Python x86-64 interpreter for its code (records pages read).
 - `reach.py`, `mksnap.py`, `jsgen.py`: reachability, snapshot, x86 -> JS compiler.
 - `savecore.tmpl.js`: the format core (AES-CTR, LZ4, JSAV, checksums, zip). `editor.tmpl.html`: the page.
-- `storyskip.js`: the story skip (no Node / DOM): runner_sim + fullchain's goal planner ported to JS, and the save rules of
-  `research/pso/findings/savetruth.md`. `skip(G, texts, target)`, `complete(G, texts, node)`, `missions(G, texts)`.
+- `storyskip.js`: the story skip (no Node / DOM): runner_sim + fullchain's goal planner ported to JS, and the save
+  rules of `research/pso/findings/savetruth.md`. `skip(G, texts, target)`, `complete(G, texts, node)`,
+  `missions(G, texts)`.
   The page's Missions tab runs it (see "Story skip" below); `test/mkskip.js` is the command-line twin.
 - `wbaes.py`, `sha256c.py`, `hdrhash.py`, `lz4b.py`: Python references of each layer.
-- `research/`: one-off cdb traces and helpers from the reverse engineering. Paths in them point
-  at a research scratch folder; edit before reuse. Under cdb the game runs at ~3 fps (VIctory's
+- `test/mkskip.js`: the skip from the command line; `test/skiptest.js`: the engine against the game's own saves;
+  `test/flowdiff.js`: field-by-field comparison of two story saves (also a module for the other tests);
+  `test/e2e.js` (with `test/cdp.js`): drives the built page in headless Chrome; `test/mkch2.js`: the older chapter 2
+  candidate builder (writes under `H:/GTA6/save-backups/ch2-candidates`).
+- `research/`: one-off cdb traces and helpers from the reverse engineering. The cdb command files (`on-*.txt`) still
+  write to the old temporary folder; edit before reuse. Under cdb the game runs at ~3 fps (VIctory's
   access-violation-based tracking), so attach only around the event and cap breakpoint hits.
+  `research/gamectl.ps1` drives the game by window focus and real key presses; it sends nothing when there is no
+  real foreground window (a remote session with the client away), so use `research/live/gamectl2.ps1` there.
+- `research/pso/`: the story flow decode. `FLOW.md` is the lab record, `findings/*.md` the per-question write-ups,
+  `*.py` the tools (most read SP).
+- `research/live/`: the live-test tools. `livetest.ps1` (begin | use | install | launch | run | log | g | saves |
+  close | end; parks the real saves and never launches on them; always drives the game through `gamectl2.ps1`),
+  `gamectl2.ps1` (launch | shot | keys | state through VIctory's keys file and PrintWindow, no focus needed),
+  `lt_active.py`, `skiploop.ps1` (the Route R driver loop), and in `lt/` `cand.ps1` (load test of one candidate
+  save), `finalseries.ps1` (the series of 2026-12-03), `pageskip.js` (a skip through the built page in headless
+  Chrome, writes the save), `written.js`, `stamp.js` and smaller checks. Their outputs go to `research/live/lt`
+  (git-ignored); the outputs of the 2026-12-02/03 runs are in SP `lt/`. The console lines they send (`flow`,
+  `flow pass`, `flow active`, `flow ctl` and so on) are ViceHook's flow commands, which exist only in the
+  uncommitted working tree of the vicehook repo (not in the 0.3.0 release); the tests ran with a ViceHook.dll built
+  from that tree on 2026-12-02.
 
 ## Story skip
 
@@ -121,13 +182,15 @@ What it writes: ScriptFlow (in progress, finished, content GUIDs), ScriptGameCom
 ScriptContentPersistent flags, Discovery and its order, in Stats_2 the stats 702d5a0c, 88b7a27f, story % and total
 %, and the header (label, +0x158, +0x154, time). Story % = min(100, 0.99 x type-1 records), 100 at the end, where
 +0x158 holds the total % (as the game wrote it). Total % = half the story % plus the rest the source save's own two
-rows leave (collectables and so on; the game's autosaves after a load agree to 1e-5), and never less than two
-known terms: a story row raised by hand without its total would leave less than nothing. +0x154 (`StorySkip.menuWord`): total % and story % (x 1.27) and the
-index of the last completed mission in the game's mission list; that index is known for 13 missions (storyflow.json
-`menuIndex`, read from game autosaves), else the old one stays and the load menu shows the old name until the game's
-first autosave. Not written: what the skipped missions' own scripts hand out (money, bank ledger, items, vehicles,
-contacts and texts, unlocks, social / news, heist and payment records, objective records, script-only tokens), stat
-6c7628d0, the 2c89e9c5 counters.
+rows leave (collectables and so on; the game's autosaves after a load agree to 1e-5), never less than the old
+formula's terms fitted on the Lab Fees saves (0.02 x stat 986f9d9b + 0.01 x 7f85cc27 + 0.076508): a story row raised
+by hand without its total (the real manual save) would leave less than nothing. +0x154 (`StorySkip.menuWord`): total
+% and story % (each min(127, round(1.27 x %))) and the index of the last completed mission in the game's mission
+list (the table behind it is not found); that index is known for 13 missions (storyflow.json `menuIndex`, read
+from game autosaves), else the old one stays and the load menu shows the old name until the game's first autosave.
+Not written: what the skipped missions' own scripts hand out (money, bank ledger, items, vehicles, contacts and
+texts, unlocks, social / news, heist and payment records, objective records, script-only tokens), stat 6c7628d0, the
+2c89e9c5 counters.
 
 Proven how: the 18 results from Lab Fees to chapter 2 were delivered live on 2026-12-02 and the game wrote its own
 saves on the way; the engine reproduces those steps (`test/skiptest.js`). Loaded in the game on 2026-12-03 (the final
@@ -140,16 +203,32 @@ right mission in the load menu. Chapter 5: the game's autosave ("Starting From Z
 first mission started by itself (no autosave; the load menu kept the old name). Saves of an earlier build loaded the
 same way on 2026-12-02, and one more mission result given live on its chapter 3 save moved the story on. Not tested:
 playing missions by hand after a skip, the rewards of the skipped missions, browsers other than Chrome.
-`test/e2e.js` checks that the page's skip equals the engine's own output, field by field (flowdiff) and block by
-block.
+A save made by the page after the total % fix (`final2-end-real`, before the fallback to the old terms was added)
+loaded and the game changed none of its numbers; the deployed build's save from the same source differs from it in the
+header time only. `test/e2e.js` checks that the page's skip equals the engine's own output, field by field (flowdiff)
+and block by block.
 
-Limits: the chapter's first mission can start by itself the moment a chapter-start save loads (chapter 4 every
-time, chapters 5 and 2 once each; at chapter 3 it stayed on offer); "Complete" on its row skips past it. With the drop unticked, a
-hand-added record of a mission the skip passes stays as it was and the pass hook adds nothing for it (the game's
-rule), so its backfill and last-mission stat are missing; with the drop (the default) that record counts as not
-there and the pass writes them. Side jobs the way to the end never starts keep their hand-added records, and they
-can bring the story % to 100 before the end (the preview says so). Many side jobs off the chain cannot be reached.
-Which ending each Protective Custody outcome gives is not known.
+Where things are (2026-12-03): the saves built by the skip in `H:/GTA6/save-backups/skip-candidates` (`final-*` the
+page-made saves of the final series; `final-end-real-slot1` (built by mkskip) the end save that was installed into the
+real saves; `final2-end-real`, `final3-end-real` later page builds from the real autosave; `final2-ch5-lf` a later
+page build of the chapter 5 start from Lab Fees, no load test of it recorded; `_prev-before-engine-fix` the first
+build's candidates, loaded 2026-12-02; `ch3`, `ch4`, `ch5`, `end`, `end-from-labfees`, `end-from-real-auto` the same
+targets rebuilt with `mkskip.js` on 2026-12-02 18:24-18:27, no load test of them recorded; `_discard-wrong-source`,
+`_final-end-real-slot1-old-total` superseded). The saves kept from the live tests in
+`H:/GTA6/save-backups/tests-20261202` (keep-* stages, cand-*-autosave-* the game's autosaves after loading a
+candidate, run-N test folders moved aside). The user's real saves as they were before the end-of-story tests in
+`H:/GTA6/save-backups/real-saves-20261203-before-endgame` (sha256 list beside it); the game's saves folder holds them
+again, plus the end-of-story save in SARC0001. The live-test tools are in `research/live` (see "Files"); the game is
+driven only through VIctory's keys file and PrintWindow.
+
+Limits: the chapter's first mission can start by itself the moment a chapter-start save loads (chapter 4 every time,
+chapters 5 and 2 once each; at chapter 3 it stayed on offer); "Complete" on its row skips past it. With the drop
+unticked, a hand-added record of a mission the skip passes stays as it was and the pass hook adds nothing for it (the
+game's rule), so its backfill and last-mission stat are missing; with the drop (the default) that record counts as not
+there and the pass writes them. Side jobs the way to the end never starts keep their hand-added records, and they can
+bring the story % to 100 before the end (the preview says so). Many side jobs off the chain cannot be reached. Which
+ending each Protective Custody outcome gives is not known.
+
 ## Schema and names (schema/, names/)
 
 The save JSON is written by the game's parser (RAGE `parStructure` reflection). Every save struct is registered at

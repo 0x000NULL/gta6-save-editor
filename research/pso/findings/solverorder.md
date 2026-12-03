@@ -1,5 +1,10 @@
 # solverorder: making jump_plan.py exact (offline, 2026-12-02)
 
+Status 2026-12-03: code reading; jump_plan.py stays exact as described. The live test 4 of section 6 was never made:
+Route J was not run (Route R reached chapter 2 live on 2026-12-02, and the editor now skips offline with
+REPO/storyskip.js), so the predicted jump state is untested. SP (the research scratch folder) is now
+H:/GTA6/research-scratch.
+
 Scope: the open approximations of findings/jump.md section 7: the solver's step order (08d17348 f_3f8899), the coverage
 test f_3f81c9, the order of ports inside a node (HashSet iteration order), plus what I found on the way: the rule pick of
 7ff12a93 owners (T17801.v4, uses an unstable .NET sort) and the timing of the auto-fire pass (f_80f83b). Then a

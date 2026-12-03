@@ -1,5 +1,12 @@
 # save: what a mission pass writes, and how ScriptFlow maps to runtime state
 
+Status 2026-12-03: sections 13-15 stand; the game's own saves of 2026-12-02 (savetruth.md) and the load tests of
+offline-built saves (FLOW.md 'Offline skip, the editor and its load tests') confirmed the model. Answered since
+(section 16): nodes written into a save set themselves up on load (built saves loaded and resumed, savetruth.md 5);
+the header word +0x154 and the story % (0.99 per type-1 record, capped at 100) are in savetruth.md 8. The maintained
+writer is `write()` in REPO/storyskip.js; save_apply.py is the prototype. `<SP>` (the research scratch folder) is now
+H:/GTA6/research-scratch.
+
 Status 2026-12-02: sections 1-12 are the first pass's notes (re-checked where a claim depends on them);
 sections 13-16 are the finished part: new facts, the field list of a pass (14), the prototype `save_apply.py`
 and its test (15), open points (16).

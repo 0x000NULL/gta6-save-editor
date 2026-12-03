@@ -1,5 +1,11 @@
 # exe: flow natives, content natives, completion / save, debug leftovers (game_scarlett_master.exe 1.0.2.1)
 
+Status 2026-12-03: section 4 is confirmed by the game's saves and load menu: the menu reads +0x154 (bits 24-18
+story %, 31-25 total %, 15-8 the mission index), and +0x158 holds the total % once the story is complete (savetruth.md
+8). The appender of ScriptGameCompletion, open here, was found later (ch2entry.md 2, passwriter.md: 17ca1d94 T1067 ->
+T5558). The index table at [[0x7BDBFF0]+0x20] is still not read; 13 of its values are known from saves.
+SP (the research scratch folder) is now H:/GTA6/research-scratch; its numpy venv was not copied (scripts.md).
+
 Investigator key `exe`, 2026-12-02 (resumes the cut-off attempt of 2026-12-01). Offline only: static reading of the
 exe (SP/re-flow/img.py + capstone), the extracted assets and the script listings. No game, no emulator.
 RVAs are image-relative. "Checked" = read in the x86 and/or reproduced on the data; "reading" = my interpretation

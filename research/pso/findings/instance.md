@@ -1,5 +1,10 @@
 # instance: what the jump's content ApplyPort gets from `T13046.s1(guid)`, and whether it can stall (offline, 2026-12-02)
 
+Status 2026-12-03: code reading, never tested in the game. Route J (the built-in jump) was not run: Route R ('flow
+pass') reached chapter 2 live on 2026-12-02 and the editor now skips offline (REPO/storyskip.js). ViceHook's 'flow
+jump' exists only in the uncommitted VH working tree. The answer here stands as FLOW.md's correction of the jump path.
+SP (the research scratch folder) is now H:/GTA6/research-scratch.
+
 Key `instance`. Offline only: listings big.asm (08d17348), flow.asm (17ca1d94), story000.asm, a new dump of
 e435bf6c ("scriptbase", SP/wf1/instance/e435bf6c.asm), tinfo.py / impls.py / xrefs.pkl, exe via re-flow/img.py.
 Re-check tool: `python -I research/pso/instance_check.py <SP>/re-vm/big.asm` (31 instruction asserts, all pass).

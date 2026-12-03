@@ -1,5 +1,12 @@
 # resultcall: delivering a content result to an active content node from native code (offline, 2026-12-02)
 
+Status 2026-12-03: built as ViceHook 'flow pass' (VH src/flow.cpp, uncommitted working tree; its DLL of 2026-12-02
+15:34 is installed) and used live on 2026-12-02: 17 results Lab Fees -> chapter 2, and Dealer's Choice on a skipped
+chapter-3 save (FLOW.md 'Live tests 2026-12-02', 'Offline skip, the editor and its load tests'). Found live (section
+7): while the content's mission runs the game pauses the runner, so a pass is stored but not applied (stall_tick.md);
+'flow pass' now refuses while runner +0x20 is 0. Whether the map offer goes away is still not checked. SP (the
+research scratch folder) is now H:/GTA6/research-scratch.
+
 Key `resultcall`. Build 1.0.2.1. Read from the script listings (SP/re-vm flow.asm = 17ca1d94, big.asm = 08d17348),
 the two program files (type records, vtables) and the exe (SP/re-flow/img.py, capstone). Nothing was run in game.
 Re-check: `python -I research/pso/resultcall_check.py <SP>` (stdlib; 40 checks, prints ALL OK, then the per-node

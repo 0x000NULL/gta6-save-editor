@@ -1,5 +1,11 @@
 # passwriter: who writes the completion record, the "last mission" stat and the Discovery bit on a pass, and does the jump's content ApplyPort do it too (offline, 2026-12-02)
 
+Status 2026-12-03: confirmed in the game for the real path (6.1): the first live 'flow pass' (Pipework, 2026-12-02)
+wrote completion c8513199, stat 702d5a0c, 88b7a27f = 1 and Discovery 0x140 -> 0x1c0 (FLOW.md 'Live tests
+2026-12-02', step 1); ViceHook sent F704 / B348 / D247 itself, so the game's own real-pass caller of F704 is still not
+found. REPO/storyskip.js `write()` writes 6.1 offline (savetruth.md 6, 8). The jump side (6.2) was never run.
+SP (the research scratch folder) is now H:/GTA6/research-scratch.
+
 Inputs: exe 1.0.2.1 (capstone via SP/re-flow/img.py), listings flow.asm (17ca1d94), big.asm (08d17348),
 SP/wf1/scripts/0e8e47d1.asm (gamemodes.story000), xrefs.pkl, consts.npz, the four line saves (flowsum.py).
 Re-check tool: `python -I research/pso/passwriter_check.py <exe> <SP>` (stdlib only; byte-checks 45 instructions and

@@ -1,5 +1,10 @@
 # ticker: who drives the jump's fast-forward job, and what the context swap does to the old state (2026-12-02, offline)
 
+Status 2026-12-03: code reading, never tested in the game: Route J was not run (Route R reached chapter 2 live on
+2026-12-02; the editor now skips offline with REPO/storyskip.js). The context-swap result (the jump REPLACES the
+save's lists) stands in FLOW.md 'Build stage'. The runner itself is ticked through the same native host
+(stall_tick.md). SP (the research scratch folder) is now H:/GTA6/research-scratch.
+
 Key `ticker`. Static only (exe via SP/re-flow/img.py + capstone, script listings in SP). Nothing was run in the game.
 Re-check: `python research/pso/ticker_check.py SP` (stdlib, 29 checks, prints ALL OK).
 Intermediates: SP/wf1/ticker/ (binder_29ce340.txt, f_29ced60.txt, f_29cf910.txt, f_29e5a80.txt, f_950bbf.asm,

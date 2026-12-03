@@ -1,5 +1,10 @@
 # behavtable: per-type behaviour table from code (offline, 2026-12-02)
 
+Status 2026-12-03: still holds. The table is flowfacts.json `nodeTypes[t].exec` (R14) and reaches the Runner of
+REPO/storyskip.js through storyflow.json. The runner it scored predicted the first live pass exactly (FLOW.md 'Live
+tests 2026-12-02', step 1); live, texts did not deliver by themselves and timers waited for player control. The open
+points at the end are still open (FLOW.md 'Not solved'). SP (the research scratch folder) is now H:/GTA6/research-scratch.
+
 Goal: replace the "types seen waiting in saves" list with a table read from each type's Execute code, and use it in
 `runner_sim.py`. Everything here was read from the VM listings (`SP/re-vm/flow.asm` = 17ca1d94, `big.asm` = 08d17348,
 `SP/wf1/scripts/0e8e47d1.asm`). Statuses: **code** = read in the listing; **check** = also tested against data.

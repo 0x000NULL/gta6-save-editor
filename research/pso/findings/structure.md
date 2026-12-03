@@ -1,5 +1,10 @@
 # structure — structural node types and what the metadata file really is
 
+Status 2026-12-03: section 3 (dada = the input of the jump's planner) stands. The runner rules of section 1 were
+checked point by point against the code in runner.md 12 (they agree; runner.md has the exact form), and the jump is
+decoded in jump.md and solverorder.md. The skip no longer uses structure_sim.py: REPO/storyskip.js runs runner_sim's
+rules. The tools' default SP is now H:/GTA6/research-scratch.
+
 Offline analysis, 2026-12-01. Sources: the flow graph dump `SP/a47.json`, the metadata dump `SP/dada.json`, the script
 listings `SP/re-vm/big.asm` (program 08d17348 = runtime library) and `flow.asm` (17ca1d94 = story node classes), the exe
 image (`SP/re-flow/img.py`), four real saves (`SP/flow/*.json`) and the live lists (`SP/live-rounds.json`,

@@ -1,5 +1,11 @@
 # stall_tick: how the flow runner ticks, what turns it off and on (2026-12-02, offline + heap snapshots)
 
+Status 2026-12-03: confirmed in the game the same afternoon (FLOW.md 'Live tests 2026-12-02', cause of the stall):
+the pause menu showed Building a Life in progress, and runner +0x20 read 0 during Building a Life and Home Sweet Home
+and 1 otherwise. The guard built from section 7 is the plain signature: ViceHook 'flow pass' / 'flow post' refuse
+while +0x20 is 0. The alternatives of section 7 (refuse on content flag 0x20, feed T5112 code 3 / 4) were not built.
+SP (the research scratch folder) is now H:/GTA6/research-scratch.
+
 Investigator key `tick`. Static reading of SP/re-vm/big.asm (08d17348), flow.asm (17ca1d94), story000.asm, the exe
 (capstone via SP/re-flow/img.py), and the two GC-heap snapshots SP/lt/heap (stalled, 13:21) and SP/lt/heap2
 (revived, 13:24). Nothing was run in the game and the live process was not read.

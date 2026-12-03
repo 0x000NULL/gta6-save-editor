@@ -1,5 +1,12 @@
 # runner: exact semantics of the flow runner (offline, from the VM listing)
 
+Status 2026-12-03: confirmed in the game: the first live pass (2026-12-02) changed the in-progress and finished lists
+exactly as runner_sim predicted (FLOW.md 'Live tests 2026-12-02', step 1). The rules live on in runner_sim.py and the
+Runner of REPO/storyskip.js (R1-R15 plus the dd87b432 holder-token rule). Live, the game spreads a fan-out over many
+ticks (up to a minute), which section 17's 'no tick budget' leaves out. The 'throttle' hash 0xAAF0D7B9 of the dead
+ends is the game state that stops the runner while a mission runs (stall_tick.md). SP (the research scratch folder) is
+now H:/GTA6/research-scratch.
+
 Status 2026-12-02: finished. Sections 0-11 are from the first (interrupted) run and were re-checked where a claim depends on them;
 sections 12-17 answer the follow-up questions (comparison with structure.md / leads L6-L8, event kinds and flag bits, load path,
 finished dictionary, joins, simulator score). Listings written this run: SP/wf1/runner/f_7b7d8d.txt, f_7b84ee.txt, f_703f7d.txt.

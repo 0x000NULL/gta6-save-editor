@@ -1,5 +1,10 @@
 # assets: catalogue of the flow asset folder, content database format, raw-byte searches
 
+Status 2026-12-03: stands as written (not revisited). Of the extracts it scanned, SP (now H:/GTA6/research-scratch)
+holds rpf-common, rpf-data, rpf-script, rpf-story000_script and, of story000.rpf, only 98b264c880a63667.rpf,
+4eb207b7227d3a40.zmt and f79fe4b91a3cb06a.zmt; the full rpf-story000 extract (25 GB), rpf-packs,
+rpf-core_restofworld(001) and rpf-story000_restofworld were not copied: make them again with vicerpf to re-run a scan.
+
 Key `assets`. Offline analysis only (nothing launched, nothing written outside the repo research folder and the scratch folder).
 SP = scratch folder, R = REPO/research/pso. Evidence classes: VERIFIED = re-run for this note, ASSUMED = taken from an earlier
 note without re-checking, GUESS = interpretation. This file replaces the unfinished earlier attempt (its decoded JSON, scan

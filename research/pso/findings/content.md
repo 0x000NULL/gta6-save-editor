@@ -1,5 +1,11 @@
 # Content / communication node family (key: content) - 2026-12-01 / finished 2026-12-02, offline
 
+Status 2026-12-03: stands as a code reading. Live on 2026-12-02 texts (599aa6bd) were NOT delivered by themselves in
+that setup (the driver posted 'received') and timers waited until the player had control (FLOW.md 'Live tests
+2026-12-02'). The offline skip pushes such world nodes only where the next story step needs them and leaves the rest
+to the game (REPO/storyskip.js `play()`, report `notWritten`). SP (the research scratch folder) is now
+H:/GTA6/research-scratch.
+
 Scope: what the phone / message / article / post / help / task / radio / shop / content-id node types of the story
 flow do, read from the behaviour classes of script program 0x17ca1d94 and checked against the graph (a47.json), the
 message database (m52.json), four real saves and the live rounds. Nothing here was tested in game today.

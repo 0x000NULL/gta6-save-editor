@@ -1,5 +1,11 @@
 # jump: the game's built-in flow jump, end to end (offline, 2026-12-02)
 
+Status 2026-12-03: code reading, never tested in the game: Route J was not run (Route R reached chapter 2 live on
+2026-12-02, and the editor now skips offline with REPO/storyskip.js). Answered since: section 7's approximations are
+exact in solverorder.md; section 9's ApplyPort completion question in passwriter.md and instance.md; the ticker in
+ticker.md. The callers of the jump in the shipped game are still not known. SP (the research scratch folder) is now
+H:/GTA6/research-scratch.
+
 Scope: the mechanics behind `08d17348:T17881.v12` ("put the story flow at these nodes"): controller, solver input,
 plan enumeration, applier, fast-forward job T14500, the per-node "ApplyPort" (T24330 slot 1), and an offline
 re-implementation (`research/pso/jump_plan.py`). Build 1.0.2.1. Everything was read from the script VM listings
