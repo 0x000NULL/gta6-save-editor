@@ -971,8 +971,8 @@ function undoSkip() {   // only while the save is as the skip left it: undoing o
 }
 const SKIP_LIMITS = '<p><b>What a skip does not give.</b> It moves the story and writes what the game writes beside it: the story flow, completion records, story markers, map entries, the pass stats and completion %. The skipped missions themselves never run, so nothing they hand out arrives: no money, weapons, items, vehicles, properties, phone contacts or texts, unlocks, social or news posts, heist or payment records. Calls, texts and timers on the way that the next mission did not need are left for the game to deliver after loading.</p>'
   + '<p><b>Keep a backup.</b> Keep the zip you opened; VIctory also backs up your current save when you import.</p>'
-  + '<p><b>How far this is tested.</b> Saves made by this page were loaded in the game (3 December 2026): the end of the story and the starts of chapters 2, 3, 4 and 5, all from chapter 1 saves, one of them with missions marked done by hand. Every one loaded. After the end of the story the game was in its own after-the-finale state and wrote its autosave. The chapter 2 and 3 starts loaded into free roam and the game wrote its autosave, with the right mission in the load menu. The chapter 5 start loaded and the game wrote its autosave. At chapter 4 the chapter\'s first mission started by itself. With an older save beside it, the game opened the edited one. On a skipped chapter 3 save from an earlier build, one more mission result was given in the game and the story moved on. Not tested yet: playing missions yourself after a skip, the rewards the skipped missions give, and browsers other than Chrome.</p>';
-const CHAPTER_NOTE = '<p><b>The chapter\'s first mission can start by itself</b>, with its cutscene, the moment the save loads (seen at chapter 4 every time, and once each at chapters 5 and 2; at chapter 2 the emulator\'s graphics then failed; at chapter 3 it stayed on offer). To skip past it, use <b>Complete</b> on that mission\'s row before you download.</p>';
+  + '<p><b>How far this is tested.</b> Saves made by this page were loaded in the game (3 December 2026): the end of the story and the starts of chapters 2, 3, 4 and 5, all from chapter 1 saves, one of them with missions marked done by hand. Every one loaded. After the end of the story the game was in its own after-the-finale state and wrote its autosave. The chapter 2 and 3 starts loaded into free roam and the game wrote its autosave, with the right mission in the load menu. The chapter 5 start loaded and the game wrote its autosave. At chapter 4 the chapter\'s first mission started by itself. With an older save beside it, the game opened the edited one. On a skipped chapter 3 save from an earlier build, one more mission result was given in the game and the story moved on. Not tested yet: playing missions yourself after a skip (later missions may expect money, items or unlocks that the skipped ones would have given), and browsers other than Chrome.</p>';
+const CHAPTER_NOTE = '<p><b>The chapter\'s first mission can start by itself</b>, with its cutscene, the moment the save loads. It did so at chapter 4 every time. With an earlier build it also happened once at chapter 5 and once at chapter 2 (the emulator\'s graphics then failed), but not in the last test of either; at chapter 3 it stayed on offer. To skip past it, use <b>Complete</b> on that mission\'s row before you download.</p>';
 function skipBox(G, P) {
   const b = el('div', 'panel skip'); b.id = 'skipbox';
   const cancel = button('Cancel', '', () => { PREVIEW = null; renderTabs(); });
@@ -1019,7 +1019,7 @@ function renderFlow(pane, p) {
   if (where.ch < 6) acts.append(button('End of story', 's', () => previewSkip('Skip to the end of the story', (G, t, o) => StorySkip.skip(G, t, 'end', o))));
   const end = el('label', 'note', 'Protective Custody: ');
   const sel = el('select', '', '<option value="A">first outcome (default)</option><option value="B">second outcome</option>'); sel.value = ENDING; sel.onchange = () => { ENDING = sel.value; };
-  end.title = 'The last story mission has two outcomes. Which ending each one gives has not been checked.'; end.append(sel); acts.append(end);
+  end.title = 'The mission Protective Custody has two outcomes. Which ending each one gives has not been checked. The choice only matters when a skip or Complete passes that mission.'; end.append(sel); acts.append(end);
   if (UNDO) acts.append(button('Undo: ' + UNDO.what, 's ghost', undoSkip));
   p.append(acts);
   if (PREVIEW) p.append(skipBox(G, PREVIEW));
@@ -1089,7 +1089,7 @@ function renderStory(pane) {
     for (const it of steps.items) { const id = get(it, '$0xe30a73b2'), ac = get(it, '$0xfd24cf9c'), h = hx(Number(BigInt(doc.literal(id)) & 0xffffffffn));
       const tr = el('tr', '', `<td>${h}</td><td>${esc(nameOf(h) || '')}</td><td></td>`); if (ac) tr.lastChild.append(inputFor(doc, ac, [0, T.S16, 0])); t.append(tr); }
     const d = el('details', 'adv'); d.append(el('summary', '', `Story flow steps <span class="muted">(${steps.items.length} reached, named by hash)</span>`),
-      el('p', 'note', "The story is a flow of steps named by hash; the game records each step it has reached. Which hashes belong to later chapters is not known, so adding steps by hand is at your own risk; keep VIctory's backup."), t);
+      el('p', 'note', "The story is a flow of steps named by hash; the game records each step it has reached. The Missions tab moves the story with the game's own rules; adding steps here by hand skips those rules and can leave the save inconsistent, so keep VIctory's backup."), t);
     p.append(d);
   }
   const lk = blockIndex('ScriptFlowTaskLog');
@@ -1236,7 +1236,7 @@ function renderCompleted(p, recordOnly) {   // recordOnly: the expert tool besid
   const story = groups.filter(g => g.kind === 'story').flatMap(g => g.ms), nDone = groups.reduce((n, g) => n + g.ms.filter(isDone).length, 0);
   const nAll = groups.reduce((n, g) => n + g.ms.length, 0), firstOpen = groups.find(g => g.kind === 'story' && !g.ms.every(isDone));
   p.append(el('h3', '', `Missions (${nDone} of ${nAll} done)`),
-    el('p', 'note', "Names and descriptions are the game's own; story missions are in play order, from fan walkthroughs. " + (recordOnly ? 'Record only' : 'Marking a mission done') + " adds it to the completed list and raises completion by 0.99%, the same as finishing it (tested in game). It does not move the story to that point or give the mission's rewards, so the story and the records then disagree."));
+    el('p', 'note', "Names and descriptions are the game's own; story missions are in play order, from fan walkthroughs. " + (recordOnly ? 'Record only' : 'Marking a mission done') + " adds it to the completed list and raises completion by 0.99%, the same as finishing it (tested in game). It does not move the story to that point or give the mission's rewards, so the story and the records then disagree. A later story skip removes such records where the story still has not reached them, unless you untick that in its preview."));
   let kind = '';
   for (const g of groups) {
     if (g.kind !== kind) { kind = g.kind; p.append(el('h3', 'mgroup', kind === 'story' ? 'Story' : 'Side missions and strangers')); }
