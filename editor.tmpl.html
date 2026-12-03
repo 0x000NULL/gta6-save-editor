@@ -1057,8 +1057,8 @@ function renderFlow(pane, p) {
   return true;
 }
 // Story: completion %, the story skip, and in expert mode the completion records by hand, the flow steps reached and the
-// objective log. Completion lives twice: the stat #d3526971.story at the whole-game scope, and the header float the load
-// menu shows (blob 0 +0x158). Both are set.
+// objective log. Completion lives twice: the stat #d3526971.story at the whole-game scope, and the header float at blob 0
+// +0x158. Both are set. The load menu shows neither: it reads the word at +0x154, which a story skip writes.
 const STORY_PCT = { a: 0xd3526971, b: joaat('story'), c: 0x5b5eeffe };
 function renderStory(pane) {
   const p = el('div', 'panel'); pane.append(p);
