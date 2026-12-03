@@ -6,3 +6,5 @@ savecore.js
 build/
 __pycache__/
 test/out-story-*
+out-story-*
+missionorder.txt

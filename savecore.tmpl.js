@@ -164,12 +164,16 @@ function openContainer(b0, b1) {
   }
   return c;
 }
-// Rebuilds blob 0 and blob 1 from c.jsav (story) or c.raw (others), updating every size, checksum and the tag.
+// Rebuilds blob 0 and blob 1 from c.jsav (story) or c.raw (others), updating every size, checksum and the tag. Optional:
+// c.newLabel, c.newCompletion (+0x158), c.newMenuWord (+0x154, the load menu's word; blob 1 +0x18), c.newTime (Unix seconds
+// at +0x20, blob 1 +0x10: at start the game opens the story save with the newest time).
 function writeLabel(u, at, s) { u.fill(0, at, at + 0x100); for (let i = 0; i < Math.min(s.length, 127); i++) { const ch = s.charCodeAt(i); u[at + 2 * i] = ch & 255; u[at + 2 * i + 1] = ch >> 8; } }
 function buildContainer(c) {
   const hdr = c.b0.slice(0, 0x170);
   if (c.newLabel !== undefined) writeLabel(hdr, 0x28, c.newLabel);
-  if (c.newCompletion !== undefined) new DataView(hdr.buffer, hdr.byteOffset).setFloat32(0x158, c.newCompletion, true);  // load-menu completion %
+  if (c.newCompletion !== undefined) new DataView(hdr.buffer, hdr.byteOffset).setFloat32(0x158, c.newCompletion, true);
+  if (c.newMenuWord !== undefined) put32(hdr, 0x154, c.newMenuWord);
+  if (c.newTime !== undefined) put32(hdr, 0x20, c.newTime);
   let b0;
   if (u32(hdr, 0x0c) & 2) {
     const raw = buildJsav(c.jsav), packed = lz4Compress(raw);
@@ -189,6 +193,8 @@ function buildContainer(c) {
   }
   const b1 = c.b1.slice();
   if (c.newLabel !== undefined) writeLabel(b1, 0x24, c.newLabel);
+  if (c.newMenuWord !== undefined) put32(b1, 0x18, c.newMenuWord);
+  if (c.newTime !== undefined) put32(b1, 0x10, c.newTime);
   put32(b1, 4, b0.length); put32(b1, 0x1c, u32(b0, 0x18)); put32(b1, 0x20, u32(b0, 0x1c));
   put32(b1, 8, joaat(b0)); put32(b1, 0xc, headerHash(b1));
   return { b0, b1 };

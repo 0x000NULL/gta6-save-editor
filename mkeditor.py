@@ -1,4 +1,4 @@
-# Assembles the single-file editor: template + save core (with AES data) + generated signer + names + schema + notes.
+# Assembles the single-file editor: template + save core (with AES data) + generated signer + names + schema + notes + story skip.
 #   mkeditor.py <out.html>
 import sys, os, json
 H = os.path.dirname(os.path.abspath(__file__))
@@ -13,10 +13,17 @@ for line in rd('notes.tsv').splitlines():
     if line and not line.startswith('#'):
         k, v = line.split('\t', 1); notes[k] = v
 schema = json.loads(rd('editor-schema.json'))
+# missionorder.txt -> [[kind, title, [[mission hash hex, ...], ...]], ...]
+hexof = {v[0]: k for k, v in json.loads(rd('missiontext.json')).items()}
+order = []
+for line in rd('missionorder.txt').splitlines():
+    if line.startswith('== '): kind, title = line[3:].split(' ', 1); order.append([kind, title, []])
+    elif line.strip() and not line.startswith('#'): order[-1][2].append([hexof[m] for m in line.split()])
 page = rd('editor.tmpl.html')
 for k, v in (('/*WBSIGN*/', rd('wbsign.js')), ('/*SAVECORE*/', core), ('/*NAMES*/', js(certain)), ('/*GUESS*/', js(guess)),
              ('/*SCHEMA*/', js(schema)), ('/*NOTES*/', js(notes)),
-             ('/*MISSIONS*/', js(rd('missions.txt').split())), ('/*VEHPARTS*/', rd('vehparts.json')), ('/*MISSIONTEXT*/', rd('missiontext.json')), ('/*COLLECTIBLES*/', rd('collectibles.json'))):
+             ('/*MISSIONS*/', js(rd('missions.txt').split())), ('/*VEHPARTS*/', rd('vehparts.json')), ('/*MISSIONTEXT*/', rd('missiontext.json')), ('/*MISSIONORDER*/', json.dumps(order)), ('/*ITEMS*/', rd('itemnames.json')), ('/*COLLECTIBLES*/', rd('collectibles.json')),
+             ('/*STORYSKIP*/', rd('storyskip.js')), ('/*STORYFLOW*/', rd('storyflow.json'))):   # the story skip and its data (research/pso/storyflow_build.py)
     assert page.count(k) == 1, k
     page = page.replace(k, v.replace('</script', '<\\/script'))
 open(sys.argv[1], 'w', newline='\n', encoding='utf-8').write(page)

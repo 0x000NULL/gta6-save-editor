@@ -1,6 +1,7 @@
 // node test/e2e.js <built editor.html> <saves dir (…/0009…/<guid>)>
 // Loads the save into the page, renders every tab and block, makes structural and leaf edits, rebuilds, and checks
-// the rebuilt story decodes to exactly the edited documents. Leaves test/out-story-{0,1} for gamecheck.py.
+// the rebuilt story decodes to exactly the edited documents. Leaves test/out-story-{0,1} for gamecheck.py, and after a
+// story skip to chapter 2 done through the Missions tab (when the save is before it) test/out-story-skip-{0,1}.
 global.WBSIGN = require('../wbsign.js');
 const fs = require('fs'), path = require('path'), C = require('../savecore.js'), { launch } = require('./cdp.js');
 const [page, root] = process.argv.slice(2);
@@ -16,6 +17,98 @@ for (const d of fs.readdirSync(root)) for (const v of fs.readdirSync(path.join(r
     await new Promise(r => setTimeout(r, 2500));
     await b.evaluate(`window.__F = ${JSON.stringify(files)}; load(new Map(Object.entries(__F).map(([k, v]) => [k, Uint8Array.from(atob(v), c => c.charCodeAt(0))]))); 1`);
     ok(await b.evaluate('!!STORY && STORY.docs.length === 82'), 'story loaded with 82 blocks');
+    // D1b: the story save edited is the one the game opens, the newest by header time, and the Save files list says so
+    const pick = await b.evaluate(`(() => { const st = CONTS.filter(r => r.c.kind === 'story'), t = r => new DataView(r.c.b0.buffer, r.c.b0.byteOffset).getUint32(0x20, true);
+      return [st.length, st.every(r => t(r) <= t(STORY)), STORY.name.split('~')[0], $('conts').textContent.includes('This is the save being edited'),
+        [...$('conts').querySelectorAll('button')].filter(x => x.textContent === 'Edit this save instead').length === st.length - 1]; })()`);
+    ok(pick[1] && pick[3] && pick[4], `the newest of ${pick[0]} story save(s) is edited (${pick[2]}) and marked in Save files`);
+    // D1: a changed story save that is not the one edited is stamped too, one second older, and Save files says so
+    if (pick[0] > 1) {
+      const oth = await b.evaluate(`(async () => { const r = CONTS.find(r => r.c.kind === 'story' && r !== STORY); r.c.newLabel = 'e2e'; renderConts();
+        const note = $('conts').textContent.includes('This save has changes too'), { out } = await buildOutputs(), x = out.get(r.dir + '/0');
+        const t = new DataView(x.buffer, x.byteOffset).getUint32(0x20, true); r.c.newLabel = undefined; renderConts(); return [note, t - Date.now() / 1000]; })()`);
+      ok(oth[0] && oth[1] > -60 && oth[1] < 0, `another changed story save is noted and gets the current time less a second (${oth})`);
+    }
+    // simple view (the default): no hashes in what is shown
+    const simple = await b.evaluate(`(() => { setExpert(false); const out = [];
+      document.querySelectorAll('#tabs button').forEach((x, i) => { TAB = i; renderTabs(); const txt = $('pane').innerText;
+        const hex = txt.match(/#[0-9a-f]{6,8}\\b|\\b(?=[0-9a-f]*[a-f])(?=[0-9a-f]*[0-9])[0-9a-f]{8}\\b/gi); out.push([document.querySelector('#tabs .sel').textContent, (hex || []).slice(0, 3).join(' ')]); });
+      return out; })()`);
+    ok(simple.length === 7 && simple.every(x => !x[1]), 'simple view shows 7 tabs and no hashes: ' + JSON.stringify(simple));
+    // Missions tab: the story skip's flow list, by chapter (rows: [title, state class])
+    const MTAB = "TAB = [...document.querySelectorAll('#tabs button')].findIndex(x => x.textContent === 'Missions'); renderTabs();";
+    const ROWS = "[...document.querySelectorAll('#pane table.missions tr')].map(tr => [tr.children[1] && tr.children[1].firstChild && tr.children[1].firstChild.textContent, tr.className])";
+    const order = await b.evaluate(`(() => { ${MTAB}
+      const ch = [...document.querySelectorAll('#pane details.colset > summary b')].slice(0, 5).map(x => x.textContent), rows = ${ROWS};
+      return [ch[0], ch[4], (rows.find(r => r[0] === 'Gone Fishing') || [])[1], rows.length]; })()`);
+    ok(order[0].startsWith('Chapter 1') && order[1].startsWith('Chapter 5') && order[2] === 'done' && order[3] > 100, 'missions in flow order by chapter, Gone Fishing done: ' + order);
+    // story skip through the page: Start of chapter 2, preview, Apply, rebuild; the result must be storyskip.js's own output
+    const sk = await b.evaluate(`(() => { ${MTAB}
+      const btn = [...document.querySelectorAll('#pane button')].find(x => x.textContent === 'Start of chapter 2'); if (!btn) return null;
+      const before = ${ROWS}; btn.click(); let box = $('skipbox'); const txt = box.innerText, cb = box.querySelector('#dropahead');
+      // D3: the checkbox for records ahead of the story starts ticked; unticking re-runs the preview without removing any
+      let drop = null; if (cb) { const n = PREVIEW.r.report.completionsRemoved.length; cb.checked = false; cb.onchange(); const n0 = PREVIEW.r.report.completionsRemoved.length;
+        box = $('skipbox'); const cb2 = box.querySelector('#dropahead'); cb2.checked = true; cb2.onchange(); box = $('skipbox');
+        drop = [PREVIEW.r.report.aheadRecords.length, n, n0, PREVIEW.r.report.completionsRemoved.length, /added by hand, ahead of the story/.test(txt)]; }
+      const apply = [...box.querySelectorAll('button')].find(x => x.textContent === 'Apply');
+      if (!apply) return { refused: txt.slice(0, 300) }; apply.click();
+      const rows = ${ROWS}, where = [...document.querySelectorAll('#pane .leaf')].map(x => x.textContent).find(x => x.startsWith('Where'));
+      return { txt, where, dirty: STORY.docs.map((d, k) => d.dirty ? hx(STORY.c.jsav.entries[k].hash) : '').filter(Boolean), dir: STORY.dir,
+        pipe: (before.find(r => r[0] === 'Pipework') || [])[1], wake: (rows.find(r => r[0] === "What's in the Bag?") || [])[1], label: STORY.c.newLabel, pct: STORY.c.newCompletion, drop }; })()`);
+    if (!sk) console.log('skip  story skip case: this save has no "Start of chapter 2" (already in chapter 2 or later)');
+    else if (sk.refused) ok(/already done/.test(sk.refused), 'story skip case not run: the engine refused, as it does when the records say chapter 2 is done: ' + sk.refused);
+    else {
+      const K = require('../storyskip.js'), D = require('./flowdiff.js'), hex = h => (h >>> 0).toString(16).padStart(8, '0');
+      ok(sk.pipe !== 'done' && sk.wake === 'offer' && /Chapter 2/.test(sk.where), `skip to chapter 2: Pipework was not done, now What's in the Bag? is on offer (${sk.pipe}, ${sk.wake}); ${sk.where}`);
+      ok(/does not give/.test(sk.txt) && /Keep a backup/.test(sk.txt) && /were loaded in the game/.test(sk.txt) && /earlier build/.test(sk.txt) && /one more mission result/.test(sk.txt) && /Saves made by this page were loaded/.test(sk.txt) && /Not tested yet: playing missions yourself/.test(sk.txt)
+        && /can start by itself/.test(sk.txt) && !/\b(?=[0-9a-f]*[0-9])[0-9a-f]{8}\b/i.test(sk.txt), 'the preview (simple mode, no hex) says what a skip does not give, to keep a backup, how far it is tested, and that the chapter\'s first mission can start by itself');
+      if (sk.drop) ok(sk.drop[0] > 0 && sk.drop[1] > 0 && sk.drop[2] === 0 && sk.drop[3] === sk.drop[1] && sk.drop[4], `records ahead of the story: ${sk.drop[0]} in the save, the ticked box removes ${sk.drop[1]}, unticked ${sk.drop[2]}`);
+      else console.log('skip  no records ahead of the story in this save: no checkbox');
+      ok(sk.dirty.length > 0 && sk.dirty.every(h => Object.values(K.BLOCK).includes(h)), 'only story blocks changed: ' + sk.dirty.join(' '));
+      const built = await b.evaluate(`(async () => { const { out } = await buildOutputs(), r = {};
+        for (const f of ['0', '1']) { let s = ''; for (const x of out.get(STORY.dir + '/' + f)) s += String.fromCharCode(x); r[f] = btoa(s); } return r; })()`);
+      const pb0 = new Uint8Array(Buffer.from(built['0'], 'base64')), pb1 = new Uint8Array(Buffer.from(built['1'], 'base64'));
+      const srcDir = path.join(root, sk.dir.replace(/^saves\//, '')), open = () => C.openContainer(new Uint8Array(fs.readFileSync(path.join(srcDir, '0'))), new Uint8Array(fs.readFileSync(path.join(srcDir, '1'))));
+      const src = open(), G = K.load(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'storyflow.json'), 'utf8')));
+      const r = K.skip(G, Object.fromEntries(src.jsav.entries.map(e => [hex(e.hash), e.text])), 'chapter 2', { ending: 'A', dropAhead: true });
+      const ec = open(); for (const e of ec.jsav.entries) if (r.texts[hex(e.hash)] !== undefined) e.text = r.texts[hex(e.hash)];
+      const u32 = (x, o) => new DataView(x.buffer, x.byteOffset).getUint32(o, true);
+      ec.newCompletion = r.report.headerPct; ec.newLabel = r.report.label; ec.newMenuWord = K.menuWord(G, u32(src.b0, 0x154), r.report).word; ec.newTime = u32(pb0, 0x20);
+      // D1: the page stamps the story save it rebuilds with the current time, in both blobs; D2: +0x154 is menuWord's, mirrored
+      ok(Math.abs(u32(pb0, 0x20) - Date.now() / 1000) < 600 && u32(pb1, 0x10) === u32(pb0, 0x20) && u32(pb1, 0x18) === u32(pb0, 0x154) && u32(pb0, 0x154) === ec.newMenuWord,
+        `the page's save has the current time (${new Date(u32(pb0, 0x20) * 1000).toISOString()}) and the load-menu word ${u32(pb0, 0x154).toString(16)} in both blobs`);
+      const eb = C.buildContainer(ec), engine = C.openContainer(eb.b0, eb.b1), pagec = C.openContainer(pb0, pb1);
+      const dd = D.diff(D.read(engine), D.read(pagec));
+      ok(dd.length === 0, 'flowdiff: the page\'s chapter 2 save has the story fields of the engine\'s own output (' + dd.length + ' differences) ' + dd.slice(0, 5).map(x => x.s).join(' | '));
+      ok(engine.jsav.entries.every((e, k) => pagec.jsav.entries[k].text === e.text) && sk.label === r.report.label && Math.abs(sk.pct - r.report.headerPct) < 1e-6, 'every block equal to the engine\'s output; label ' + sk.label + ', story % ' + sk.pct);
+      const fields = [...new Set(D.diff(D.read(src), D.read(pagec)).map(x => x.f))];
+      ok(fields.every(f => ['label', 'header +0x154', 'header +0x158', 'header time', 'in progress', 'finished', 'content GUIDs', 'completion', 'tokens', 'persistent flag', 'Discovery', 'DiscoveryOrder', 'stat 702d5a0c', 'stat 88b7a27f', 'stat story %', 'stat total %'].includes(f)), 'against the source only story fields differ: ' + fields.join(', '));
+      fs.writeFileSync(path.join(__dirname, 'out-story-skip-0'), pb0); fs.writeFileSync(path.join(__dirname, 'out-story-skip-1'), pb1);
+      // Complete on an offered mission, then Undo: the blocks go back to the loaded text
+      const LOAD = `load(new Map(Object.entries(__F).map(([k, v]) => [k, Uint8Array.from(atob(v), c => c.charCodeAt(0))])));`;
+      const cp = await b.evaluate(`(() => { ${LOAD} ${MTAB}
+        const btn = [...document.querySelectorAll('#pane tr.offer button')].find(x => !/^an unnamed/.test(x.closest('tr').children[1].firstChild.textContent)), name = btn.closest('tr').children[1].firstChild.textContent; btn.click();
+        const hdr = () => JSON.stringify([STORY.c.newLabel, STORY.c.newCompletion, STORY.c.newMenuWord]), h0 = hdr(), rec = PREVIEW.r.report.completionsAdded.length;
+        [...$('skipbox').querySelectorAll('button')].find(x => x.textContent === 'Apply').click();
+        const st = (${ROWS}.find(r => r[0] === name) || [])[1], n = STORY.docs.filter(d => d.dirty).length, word = STORY.c.newMenuWord;
+        [...document.querySelectorAll('#pane button')].find(x => x.textContent.startsWith('Undo')).click();
+        return [st, n, STORY.docs.filter(d => d.dirty).length, name, rec, word !== undefined, hdr() === h0]; })()`);
+      ok(cp[0] === 'done' && cp[1] > 0 && cp[2] === 0 && (!cp[4] || cp[5]) && cp[6], 'Complete on the first named mission on offer marks it done (a new record sets the load-menu word); Undo restores the loaded blocks and the header fields: ' + cp);
+      // the same, with a completion % edit (Stats_2) after the skip: Undo must refuse rather than drop that edit
+      const cu = await b.evaluate(`(() => { ${LOAD} ${MTAB}
+        [...document.querySelectorAll('#pane tr.offer button')].find(x => !/^an unnamed/.test(x.closest('tr').children[1].firstChild.textContent)).click();
+        [...$('skipbox').querySelectorAll('button')].find(x => x.textContent === 'Apply').click();
+        bumpCompletion(1.23); const after = STORY.docs.map(d => d.result()).join('');
+        [...document.querySelectorAll('#pane button')].find(x => x.textContent.startsWith('Undo')).click();
+        return [STORY.docs.map(d => d.result()).join('') === after, UNDO === null]; })()`);
+      ok(cu[0] && cu[1], 'Undo after a later story-block edit refuses and keeps the edit: ' + cu);
+      // a chapter 5 preview whose completion reaches 100% before the end says why (records added by hand)
+      const c5 = await b.evaluate(`(() => { ${LOAD} ${MTAB} const btn = [...document.querySelectorAll('#pane button')].find(x => x.textContent === 'Start of chapter 5'); if (!btn) return null;
+        btn.click(); const R = PREVIEW.r && PREVIEW.r.report, t = $('skipbox').innerText; PREVIEW = null; renderTabs(); return R ? [R.storyPct, /Completion is 100% before the end/.test(t)] : null; })()`);
+      if (c5) ok((c5[0] >= 100) === c5[1], `chapter 5 preview: completion ${c5[0]}%, the 100%-before-the-end note ${c5[1] ? 'shown' : 'not shown'}`);
+      await b.evaluate(LOAD + ' 1');   // fresh state for the rest
+    }
+    await b.evaluate('setExpert(true); 1');
     const ntabs = await b.evaluate('GROUPS.length + 2');
     for (let i = 0; i < ntabs; i++) {
       const r = await b.evaluate(`(() => { TAB = ${i}; renderTabs(); return [document.querySelectorAll('#pane details, #pane tr, #pane #blocks div').length, document.querySelector('#tabs .sel').textContent]; })()`);
@@ -136,7 +229,7 @@ for (const d of fs.readdirSync(root)) for (const v of fs.readdirSync(path.join(r
     ok(Object.keys(want).length >= 3, 'blocks changed: ' + Object.keys(want).join(','));
     for (const t of Object.values(want)) JSON.parse(t);
     const out = await b.evaluate(`(async () => { const { out } = await buildOutputs(); const r = {};
-      for (const [k, v] of out) if (k.includes('SARC') && (k.endsWith('/0') || k.endsWith('/1'))) { let s = ''; for (const x of v) s += String.fromCharCode(x); r[k] = btoa(s); } return r; })()`);
+      for (const [k, v] of out) if (k === STORY.dir + '/0' || k === STORY.dir + '/1') { let s = ''; for (const x of v) s += String.fromCharCode(x); r[k] = btoa(s); } return r; })()`);
     const k0 = Object.keys(out).find(k => k.endsWith('/0')), k1 = Object.keys(out).find(k => k.endsWith('/1'));
     const b0 = Buffer.from(out[k0], 'base64'), b1 = Buffer.from(out[k1], 'base64'), c = C.openContainer(new Uint8Array(b0), new Uint8Array(b1));
     ok(Object.entries(want).every(([k, t]) => c.jsav.entries[k].text === t), 'rebuilt story decodes to the edited blocks');

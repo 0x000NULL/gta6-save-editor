@@ -14,6 +14,8 @@ for (const dir of fs.readdirSync(root)) {
   if (c.kind === 'story') {
     const again = C.openContainer(out.b0, out.b1);
     console.log('  re-encoded story decodes to the same document:', eq(again.raw, c.raw), `(${out.b0.length} bytes, ${Date.now() - t0} ms)`);
+    const u = (x, o) => new DataView(x.buffer, x.byteOffset).getUint32(o, true);   // no newTime / newMenuWord: header kept
+    console.log('  header time and load-menu word kept:', [[0x20, 0x10], [0x154, 0x18]].every(([o, p]) => u(out.b0, o) === u(b0, o) && u(out.b1, p) === u(b1, p)));
     fs.writeFileSync('out-story-0', out.b0); fs.writeFileSync('out-story-1', out.b1);
   } else console.log('  rebuild byte-identical:', eq(out.b0, b0) && eq(out.b1, b1));
 }
