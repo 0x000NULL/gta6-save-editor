@@ -32,7 +32,7 @@ vicerpf when needed (also not copied: rpf-packs, rpf-core_restofworld*, rpf-stor
 - The game is driven only through VIctory's keys file and PrintWindow (research/live/gamectl2.ps1): the Windows
   session is remote and has no foreground window when nobody watches.
 - Open: '## Not solved' (the mission-list table behind +0x154, playing on after a skip, rewards of skipped missions,
-  ViceHook's flow commands not committed or released, Route J live).
+  ViceHook's flow commands not released (local branch flow-commands only), Route J live).
 
 ## Save side (block ScriptFlow, d9851844)
 `ScriptSaveBlock/ScriptFlow/$0x45a134ec/$0xb1c573d9`:
@@ -80,8 +80,9 @@ PSO variant with sections PSIN, LSCH (schema), LENM (enums), LSNS, LGID, LRSC, C
   VIctory's keys file and PrintWindow with research/live/gamectl2.ps1 (end of 'Offline skip').
 
 ## Driving the flow live (ViceHook `flow`, tested 2026-12-01)
-(Later, 2026-12-03: the flow commands are only in ViceHook's uncommitted working tree, src/flow.cpp new; the released
-0.3.0 has none of them. The DLL in the game's mods folder was built from that tree on 2026-12-02 15:34.)
+(Later, 2026-12-03: the flow commands are only on ViceHook's local branch flow-commands (commit ec9a31d, not
+pushed; src/flow.cpp new); the released 0.3.0 has none of them. The DLL in the game's mods folder was built from
+that tree on 2026-12-02 15:34.)
 ViceHook 0.3.0 `flow` / `flow active` / `flow post NODE PORT` (vicehook src/flow.cpp) finds the script runner
 (program 0x08D17348, type 15749) in the VM heaps and lists its in-progress dictionary: the live list matched the
 save's 209 in-progress ids exactly. `flow post 0x9A9828EC 0x362E5B2F` (kind 0 = finish, port completed) was applied on
@@ -697,8 +698,8 @@ skip', final load tests); the save the game opens = newest header time, and the 
   the Missions list shows a mission finished in the session that left neither a completion record nor a result token
   as not yet done (a content node that exited leaves no trace in the save), and a skip to it is refused with nothing
   changed (second review, 'Offline skip').
-- ViceHook: the flow commands are in an uncommitted working tree only (src/flow.cpp), not in a release (0.3.0 has
-  none); the installed DLL is a build of that tree. Not built: a pass armed inside the plugin (frame-exact) in place
+- ViceHook: the flow commands are on the local branch flow-commands only (commit ec9a31d, src/flow.cpp; not
+  pushed), not in a release (0.3.0 has none); the installed DLL is a build of that tree. Not built: a pass armed inside the plugin (frame-exact) in place
   of the console burst of skiploop.ps1.
 - Route R: whether the map offer disappears after the content-off (0x2B2DB50 not decoded); the
   real-path D247 argument (f_17AE5E inst.+56.+64) vs C; the T5043 stat path (f_288B7C); content name hash for nodes

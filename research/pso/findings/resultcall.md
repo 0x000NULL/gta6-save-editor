@@ -1,6 +1,6 @@
 # resultcall: delivering a content result to an active content node from native code (offline, 2026-12-02)
 
-Status 2026-12-03: built as ViceHook 'flow pass' (VH src/flow.cpp, uncommitted working tree; its DLL of 2026-12-02
+Status 2026-12-03: built as ViceHook 'flow pass' (VH src/flow.cpp, local branch flow-commands; its DLL of 2026-12-02
 15:34 is installed) and used live on 2026-12-02: 17 results Lab Fees -> chapter 2, and Dealer's Choice on a skipped
 chapter-3 save (FLOW.md 'Live tests 2026-12-02', 'Offline skip, the editor and its load tests'). Found live (section
 7): while the content's mission runs the game pauses the runner, so a pass is stored but not applied (stall_tick.md);

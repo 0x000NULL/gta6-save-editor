@@ -1,7 +1,7 @@
 # jumpcall: the built-in flow jump, who uses it, and how native code could call it (2026-12-02, offline)
 
 Status 2026-12-03: code reading; the recipe of section 5 (updated in jumpruntime.md) was built as ViceHook 'flow jump'
-(uncommitted VH working tree) but never run: Route R ('flow pass') reached chapter 2 live on 2026-12-02 and the editor
+(VH local branch flow-commands) but never run: Route R ('flow pass') reached chapter 2 live on 2026-12-02 and the editor
 now skips offline (REPO/storyskip.js). The live checks of section 7 were not done. SP (the research scratch folder)
 is now H:/GTA6/research-scratch; the full rpf-story000 and rpf-packs extracts searched in section 2 were not copied.
 
