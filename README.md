@@ -1,6 +1,6 @@
 # gta6-save-editor
 
-Builds `editor.html`, the in-browser save editor for the GTA VI saves VIctory writes
+Builds `editor.html`, the in-browser save editor for the GTA VI saves larp and VIctory write
 (title build v1.0.2.1), published at
 https://projects.ethanaldrich.net/gta6-save-editor/editor.html.
 
@@ -12,6 +12,12 @@ The save format is written up in the site's
 
 It opens VIctory's F1 EXPORT SAVE zip (or a `saves` folder), edits any field of the
 story, player and settings containers, and downloads a zip that F1 IMPORT SAVE takes.
+larp (https://github.com/larpcity/larp) keeps the same containers in `Larp\data\7952987A\saves`
+(`LARP_DATA_DIR`; `%LOCALAPPDATA%\larp\data` when unset) and has no export or import menu: there the
+`saves` folder is opened, and the download is unzipped into the folder that holds `saves`, with the game
+closed. A folder opened above `saves` is cut down to `saves/...` so the zip always lands there. Checked
+2026-12-07 on a copy of saves larp wrote (round trip byte for byte, the game's own load checks pass on the
+rebuilt story save, unzip and re-read); an edited save was not yet loaded in the game under larp.
 The story save's 82 blocks are all named, and every field is typed from the game's own
 save schema (its parser reflection data), so lists can grow and shrink and new entries
 carry the fields the game writes. Tabs group the blocks: characters, stats, inventory,
@@ -60,7 +66,7 @@ before the end-of-story tests):
     python -I gamecheck.py test/out-story-0 test/out-story-1            # the game's own load checks, run natively
     python -I gamecheck.py test/out-story-skip-0 test/out-story-skip-1  # the same on the e2e story skip's output
 
-The saves dir holds one folder per container, as VIctory keeps them: `SARC00NN~<16 hex>/vN/{0,1,manifest}`,
+The saves dir holds one folder per container, as VIctory and larp keep them: `SARC00NN~<16 hex>/vN/{0,1,manifest}`,
 `Player~…/vN/…` and `SettingsProfileSettings~…/vN/…`.
 
 Story skip (`storyskip.js`, data `storyflow.json`):

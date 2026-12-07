@@ -138,7 +138,9 @@ function buildJsav(doc) {
     const t = te.encode(doc.entries[k].text); offs[k] = [at, t.length]; parts.push(t); at += t.length;
   });
   const tail = te.encode(doc.gaps[n]); parts.push(tail); at += tail.length;
-  const total = Math.ceil(at / 16) * 16, out = new Uint8Array(total);
+  // The game ends the text with a zero byte and then pads past the next multiple of 16: a text ending one byte short
+  // of a multiple gets 17 zeros (seen in three of its saves), never 1. So there is always at least one zero.
+  const total = (Math.floor((at + 1) / 16) + 1) * 16, out = new Uint8Array(total);
   out.set(te.encode('JSAV')); put32(out, 4, doc.ver); put32(out, 8, doc.ncode); put32(out, 12, doc.nscript);
   doc.entries.forEach((e, k) => { const o = 16 + 20 * k; put32(out, o, e.hash); put32(out, o + 4, e.flag); put32(out, o + 8, e.z); put32(out, o + 12, offs[k][0]); put32(out, o + 16, offs[k][1]); });
   let o = head; for (const p of parts) { out.set(p, o); o += p.length; }

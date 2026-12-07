@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GTA VI save editor (VIctory)</title>
-<meta name="description" content="Edit the game saves VIctory writes, in your browser. Nothing is uploaded.">
+<title>GTA VI save editor (larp, VIctory)</title>
+<meta name="description" content="Edit the game saves larp and VIctory write, in your browser. Nothing is uploaded.">
 <style>
 :root{color-scheme:light dark;--accent:#be185d;--btn:#db2777;--btnh:#be185d;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--bg:#f5f6f8;--card:#fff;--soft:#f1f5f9;--hi:#fff3bf;--ok:#15803d;--bad:#dc2626;--edit:#fdf2f8;--tab:#fff;--ring:rgba(219,39,119,.35);--shadow:0 1px 2px rgba(15,23,42,.05),0 2px 6px rgba(15,23,42,.05)}
 @media (prefers-color-scheme:dark){:root{--accent:#f472b6;--btn:#db2777;--btnh:#be185d;--fg:#e5e7eb;--muted:#94a3b8;--line:#262c38;--bg:#0b0d12;--card:#141821;--soft:#1c212c;--hi:#4a3f00;--ok:#4ade80;--bad:#f87171;--edit:#3a1530;--tab:#141821;--ring:rgba(244,114,182,.45);--shadow:none}}
@@ -138,16 +138,16 @@ details.colset .bits{padding:4px 0 14px 26px;font-size:13px}
 <body>
 <header id="hero">
   <div class="brand"><span class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><div><h1>GTA VI save editor</h1>
-    <p class="muted">Change money, missions, relationships, ammo, collectibles and cars in the saves <a href="/">VIctory</a> keeps (Xbox Series build v1.0.2.1). Your save never leaves this page.</p></div></div>
+    <p class="muted">Change money, missions, relationships, ammo, collectibles and cars in the saves larp and <a href="/">VIctory</a> keep (Xbox Series build v1.0.2.1). Your save never leaves this page.</p></div></div>
   <div id="drop"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>
-    <p class="big">Drop your export zip here</p>
-    <p class="muted">or the <code>saves</code> folder from <code>%LOCALAPPDATA%\victory\data\7952987A</code></p>
+    <p class="big">Drop your export zip or <code>saves</code> folder here</p>
+    <p class="muted">larp keeps <code>saves</code> in <code>Larp\data\7952987A</code>, VIctory in <code>%LOCALAPPDATA%\victory\data\7952987A</code></p>
     <div class="btns"><button type="button" class="primary" onclick="zipIn.click()">Open zip</button><button type="button" onclick="dirIn.click()">Open folder</button></div>
     <input id="zipIn" type="file" accept=".zip" hidden><input id="dirIn" type="file" webkitdirectory hidden></div>
   <ol id="steps">
-    <li><b>Export</b><p>In the game press <b>F1</b> › <b>EXPORT SAVE</b>. The zip lands in <code>Saves</code> beside <code>game_scarlett_master.exe</code>.</p></li>
-    <li><b>Edit</b><p>Open it here, change what you like, then press <b>Download edited save</b>.</p></li>
-    <li><b>Import</b><p>Put the new zip in <code>Saves</code> and pick it in <b>F1</b> › <b>IMPORT SAVE</b>. VIctory backs up your current save first.</p></li>
+    <li><b>Get the save</b><p><b>VIctory:</b> in the game press <b>F1</b> › <b>EXPORT SAVE</b>. The zip lands in <code>Saves</code> beside <code>game_scarlett_master.exe</code>.</p><p><b>larp:</b> close the game. The save is the <code>saves</code> folder in <code>Larp\data\7952987A</code>; copy it somewhere first as your backup.</p></li>
+    <li><b>Edit</b><p>Open the zip or the folder here, change what you like, then press <b>Download edited save</b>.</p></li>
+    <li><b>Put it back</b><p><b>VIctory:</b> put the new zip in <code>Saves</code> and pick it in <b>F1</b> › <b>IMPORT SAVE</b>. VIctory backs up your current save first.</p><p><b>larp:</b> with the game closed, unzip the new zip into <code>Larp\data\7952987A</code> and let it replace the files in <code>saves</code>.</p></li>
   </ol>
 </header>
 <div id="status" class="muted" role="status"></div>
@@ -654,7 +654,7 @@ function renderTabs() {
 function setExpert(on) { EXPERT = on; TAB = 0; try { localStorage.setItem('gta6edit.expert', on ? '1' : '0'); } catch { } renderTabs(); refreshDirty(); }
 function renderSettings(pane, r) {
   const doc = r.docs[0];
-  pane.append(el('p', 'note', "Game settings as the game stores them. VIctory's IMPORT SAVE never carries settings: they download as their own zip to copy in by hand."));
+  pane.append(el('p', 'note', "Game settings as the game stores them. VIctory's IMPORT SAVE never carries settings: they download as their own zip to copy in by hand. With larp that zip unzips the same way as the save's."));
   const holder = el('div', 'tree'); pane.append(holder);
   const draw = () => { holder.innerHTML = ''; const paths = new Map(); holder.append(renderGeneric({ doc, block: '', pathOf: n => paths.get(n), rerender: draw }, doc.root, 'settings', null, 0)); };
   draw();
@@ -970,7 +970,7 @@ function undoSkip() {   // only while the save is as the skip left it: undoing o
   STORY.c.newCompletion = UNDO.pct; STORY.c.newLabel = UNDO.label; STORY.c.newMenuWord = UNDO.word; UNDO = null; renderConts(); renderTabs(); refreshDirty();
 }
 const SKIP_LIMITS = '<p><b>What a skip does not give.</b> It moves the story and writes what the game writes beside it: the story flow, completion records, story markers, map entries, the pass stats and completion %. The skipped missions themselves never run, so nothing they hand out arrives: no money, weapons, items, vehicles, properties, phone contacts or texts, unlocks, social or news posts, heist or payment records. Calls, texts and timers on the way that the next mission did not need are left for the game to deliver after loading.</p>'
-  + '<p><b>Keep a backup.</b> Keep the zip you opened; VIctory also backs up your current save when you import.</p>'
+  + '<p><b>Keep a backup.</b> Keep the zip you opened, or a copy of the saves folder. VIctory also backs up your current save when you import; larp has no import and makes no backup.</p>'
   + '<p><b>How far this is tested.</b> Saves made by this page were loaded in the game (3 December 2026): the end of the story and the starts of chapters 2, 3, 4 and 5, all from chapter 1 saves, one of them with missions marked done by hand. Every one loaded. After the end of the story the game was in its own after-the-finale state and wrote its autosave. The chapter 2 and 3 starts loaded into free roam and the game wrote its autosave, with the right mission in the load menu. The chapter 5 start loaded and the game wrote its autosave. At chapter 4 the chapter\'s first mission started by itself. With an older save beside it, the game opened the edited one. On a skipped chapter 3 save from an earlier build, one more mission result was given in the game and the story moved on. Not tested yet: playing missions yourself after a skip (later missions may expect money, items or unlocks that the skipped ones would have given), and browsers other than Chrome.</p>';
 const CHAPTER_NOTE = '<p><b>The chapter\'s first mission can start by itself</b>, with its cutscene, the moment the save loads. It did so at chapter 4 every time. With an earlier build it also happened once at chapter 5 and once at chapter 2 (the emulator\'s graphics then failed), but not in the last test of either; at chapter 3 it stayed on offer. To skip past it, use <b>Complete</b> on that mission\'s row before you download.</p>';
 function skipBox(G, P) {
@@ -1354,9 +1354,21 @@ async function fromZip(file) { load(await SaveCore.readZip(new Uint8Array(await 
 async function fromFolder(list) {
   const files = new Map(), all = [...list];
   for (const f of all) { const p = (f.webkitRelativePath || f.fullPath || f.name).replace(/\\/g, '/').replace(/^\//, ''); files.set(p, new Uint8Array(await f.arrayBuffer())); }
-  load(files); LOADED = 'save';
+  load(rootAtSaves(files)); LOADED = 'save';
 }
 let LOADED = 'save';
+// larp has no import: its download is unzipped by hand over the saves folder. So a folder opened one or more levels
+// above saves (7952987A, data) is cut down to saves/..., and what lies beside saves (larp's settings.ini, temp) is left out.
+function rootAtSaves(files) {
+  const out = new Map();
+  for (const [p, b] of files) { const q = '/' + p, i = q.toLowerCase().indexOf('/saves/'); if (i >= 0) out.set(q.slice(i + 1), b); }
+  return out.size ? out : files;
+}
+// Where a download goes back in by hand: the folder that holds what was opened.
+function unzipInto() {
+  const tops = [...new Set([...FILES.keys()].map(p => p.split('/')[0]))];
+  return tops.every(t => /^(saves|storage)$/i.test(t)) ? 'the folder that holds saves (Larp\\data\\7952987A)' : `the folder that holds ${tops.join(', ')}`;
+}
 const guard = f => async (...a) => { try { status('Reading…'); await f(...a); } catch (e) { status('Could not do that: ' + e.message, 'bad'); console.error(e); } };
 $('zipIn').onchange = guard(() => fromZip($('zipIn').files[0]));
 $('dirIn').onchange = guard(() => fromFolder($('dirIn').files));
@@ -1405,8 +1417,9 @@ $('dl').onclick = guard(async () => {
   const save = (blob, n) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); };
   if (changed.some(r => r.c.kind !== 'settings')) save(SaveCore.writeZip(out), name);
   if (settingsOnly.size) save(SaveCore.writeZip(settingsOnly), `settings edited ${stamp()}.zip`);
-  status(`Done: ${changed.map(r => r.name.split('~')[0]).join(', ')} rebuilt and checked.` + (settingsOnly.size ?
-    '\nSettings are never imported by VIctory: with the game closed, copy the two files from the settings zip over the ones in\n%LOCALAPPDATA%\\victory\\data\\7952987A\\saves\\…\\SettingsProfileSettings~…\\v<N>\\' : ''), 'ok');
+  status(`Done: ${changed.map(r => r.name.split('~')[0]).join(', ')} rebuilt and checked.`
+    + (changed.some(r => r.c.kind !== 'settings') ? `\nVIctory: put the zip in Saves and pick it in F1 › IMPORT SAVE.\nlarp: close the game, then unzip it into ${unzipInto()} and let it replace the files.` : '')
+    + (settingsOnly.size ? `\nThe settings zip goes in by hand on both (VIctory's import never carries settings): with the game closed, unzip it into ${unzipInto()}, for VIctory %LOCALAPPDATA%\\victory\\data\\7952987A.` : ''), 'ok');
 });
 </script>
 </body>
