@@ -92,9 +92,9 @@ from the repo `research/pso/flowfacts.json`, `fullchain.json`, `storydeps.json`,
 Deploying: copy `build/editor.html` to `projects.ethanaldrich.net/site/gta6-save-editor/` and deploy that folder with
 the steps in that repo's README ("GTA VI save editor"). Each deploy of this page needs the owner's OK; the site's
 standing approval does not cover it. Deployed 2026-11-30 (first), 2026-12-03 07:10 (Missions tab and story skip,
-the build of commit a019ede) and 2026-12-03 09:21 (five help texts and one source comment corrected, no change in
-behaviour: seven lines). The live page is `build/editor.html` of commit da6c795: 2,885,458 bytes, sha256
-f05c5e85…45d51684.
+the build of commit a019ede), 2026-12-03 09:21 (five help texts and one source comment corrected, no change in
+behaviour: seven lines; the build of commit da6c795) and 2026-12-07 10:01 (larp, and the padding at the end of the
+story text). The live page is `build/editor.html` of commit fd66e4b: 2,887,285 bytes, sha256 48556cf5…221bf53a.
 
 ## Inputs that are never committed
 
