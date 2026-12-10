@@ -434,8 +434,41 @@ Tools built (VH = vicehook repo; REPO = this repo):
   entry of the 2026-12-02 final run, in 4.7 minutes instead of 7 and with no console burst.
 - Route J: then 'flow jump 33EE17F7 timeout=6000' (Girls' Trip, three chain steps on): StopFlow, Jump with one id
   (flags 30, restart 1), done after 192 frames, IsRunning true, active nodes 577 -> 689, runner context changed; the
-  game's clock went to night and Girls' Trip was active and listening (on offer) half a minute later. Not checked:
-  what the jump wrote for the steps in between, and a save after it (the game was closed before one).
+  game's clock went to night and Girls' Trip was active and listening (on offer) half a minute later. What it
+  wrote and a save after it: see the next section.
+
+## Live test 2026-12-10 (afternoon): Route J's save (ViceHook 0.5.0 build)
+- VIctory, from keep-arm-chapter2-v93. ViceMenu's self-test ran first (spawned a car, the cash cheat took the
+  carried cash $146 -> $20,000). 11:30:47 'flow jump 33EE17F7 timeout=6000': done after 177 frames, active nodes
+  577 -> 689, as before. The game wrote v95 at 11:30:52, *during* the jump, right after its StopFlow (flow header
+  running false, in progress 578 -> 577): not a post-jump save. No autosave followed by itself; the console's
+  '_QUEUE_SAVEGAME_OPERATION 0' (what the content behaviours call after a pass, flow.asm 157514/1577d5) wrote v96
+  '(Autosave) Overnight Charges' 11:34:20. Kept: save-backups/tests-20261210/jump-v95, jump-v96; the offline twin
+  (mkskip.js v93 33EE17F7) in save-backups/skip-candidates/jump-twin-33EE17F7; diffs in H:/GTA6/larp-test/v050.
+- v93 -> v96 (flowdiff): in progress 578 -> 537, finished 364 -> 576 (+234 -22), completions +2 (e5de4b4d,
+  145c5b23), Discovery 0x1c0 on both and on 0094c57a, story % 30.69 -> 32.67, +0x158 32.670, 702d5a0c = e5de4b4d,
+  88b7a27f = 1 on both.
+- Twin -> v96: the same story %, +0x158, completions and those Discovery bits. The jump save differs in: 22 old
+  finished ids dropped (as decoded: the jump replaces the lists), 22 rows of stat 6c7628d0 reset to 0 (per-mission
+  values, up to 1003286), more of the flow moved on (in progress 591 vs 537, finished 375 vs 576, cc9c15c2
+  discovered), and the carried cash of the lead (6cd9e9f2@b3634b85) was 0 (v95: 20000; the story step it lands on
+  may take it).
+- v96 loaded again cleanly (relaunch 11:36: 537 active nodes, IsRunning true, controller idle).
+- Verdict: a live jump is no better skip for the editor: it loses the dropped finished ids and the 6c7628d0 rows
+  the offline skip keeps, and the editor's page is offline anyway. storyskip.js stays the skip; 'flow jump' stays a
+  research tool.
+
+## Live test 2026-12-10 (afternoon): skiploop.ps1 end to end with flow arm
+- VIctory, from keep-v127-14-missions, `skiploop.ps1 -Save v127rec -Fresh`. First run (11:38): the driver passed
+  Tourist Trap with `flow arm 9FD70CAD 553AED00 A03CE927` in front; ViceHook passed all three (11:38:4x, 11:39:36,
+  11:40:39) and the game autosaved the chapter 2 entry, but the loop had stopped watching the arms at the next
+  listing and ran out of 'nothing to do' listings (15 in 30 s) while Discharge Time was still to come.
+- Fixed (the watch lasts until every armed node is passed or the arm's time is up; 'nothing to do' while a node is
+  armed lists again without counting) and run again 11:43: Home Sweet Home 11:43:51, Discharge Time 11:44:34,
+  mtl_wake 11:45:32, 'DONE' after 15 steps, no mission started; autosave 11:46:37 '(Autosave) What's in the Bag?'
+  (kept: save-backups/tests-20261210/skiploop2-ch2-v94). Against the morning's keep-arm-chapter2-v93: the same
+  label, completions, Discovery and story %; 110 fewer in-progress nodes, 29 fewer content GUIDs, 7 fewer tokens
+  (not looked into). Logs: H:/GTA6/larp-test/v050.
 - larp (updated to dd35cab, run on a copy of its data): ViceHook 0.4.0's self-test passed, 'flow' and 'flow ctl'
   found the runner through the new slot search (program at 0xEA7000000 there, not 0x550000000), and 'flow arm
   531D79BB' passed Doggie Bag (an offer) in the frame it was armed.
@@ -715,12 +748,12 @@ skip', final load tests); the save the game opens = newest header time, and the 
   changed (second review, 'Offline skip').
 - ViceHook: the flow commands are released in 0.4.0 (2026-12-10), and 'flow arm' (a pass armed inside the plugin,
   given on the frame the node comes on) replaces skiploop.ps1's console bursts there. skiploop.ps1 with 'flow arm'
-  has not run end to end: the live test of 2026-12-10 sent the same lines by hand.
+  ran end to end on 2026-12-10 (afternoon, after a fix: 'Live test 2026-12-10 (afternoon): skiploop.ps1').
 - Route R: whether the map offer disappears after the content-off (0x2B2DB50 not decoded); the
   real-path D247 argument (f_17AE5E inst.+56.+64) vs C; the T5043 stat path (f_288B7C); content name hash for nodes
   outside the 19-node chain (needs the T13046.s0 lookup); effect of the 833d9a19 request natives
   (_0x3A5FF20611E0852E / _0x95B2FC8B4221753B); binder T20563 lifetime.
-- Route J (one live run, 2026-12-10, below; the rest of the procedure's step 3 not done): who updates the dirty T7817 service (candidate e435bf6c T1073.v7
+- Route J (two live runs 2026-12-10 and a save after the second: 'Route J's save'; not a skip for the editor): who updates the dirty T7817 service (candidate e435bf6c T1073.v7
   f_2CD25); fade command natives; store ready byte in a live session; what fills T3839's WhenAll collection
   (T18486.s0); whether anything switches the old offers (BE16EF50 / 3A0F4AB6) and 587765de GUIDs off after the swap;
   consumer of runner+216 / +224; T2182 s3 name; frame phase of 0x29ED110 / 0x29ED500, pause mask, default of

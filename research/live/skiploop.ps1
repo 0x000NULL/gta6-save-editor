@@ -1,6 +1,7 @@
 # Runs skipdrive.py step after step against the live game until it says done or stop (or the game is gone).
 # Drives the game through the keys-file helper (no focus needed). Every step's full output goes to lt\skiploop.log;
-# one condensed line per step goes to stdout.   skiploop.ps1 [-Max 250] [-Minutes 28] [-Behind 30] [-Save HASH]
+# one condensed line per step goes to stdout.   skiploop.ps1 [-Max 250] [-Minutes 28] [-Behind 30] [-Save HASH] [-Fresh]
+# -Fresh: forget lt\skipstate.json first (the driver's model of an earlier run); without it the driver goes on from it.
 # How a driver stop is handled (seen live 2026-12-02):
 # - BEHIND: every issue says the game has not done yet what was predicted ('predicted to leave, still active',
 #   'predicted to appear, absent', 'not finished yet', 'acted on but still active'). The runner spreads a port's
@@ -16,13 +17,14 @@
 # not applied. So the flag is read before every step and the loop stops when it is 0: never pass into a running
 # mission. Building a Life is armed ('flow arm', ViceHook 0.4.0) right before the Clear Skies pass that makes it
 # available: ViceHook passes it on the frame it comes on.
-param([int]$Max = 250, [int]$Minutes = 28, [int]$Behind = 30, [string]$Save = '')
+param([int]$Max = 250, [int]$Minutes = 28, [int]$Behind = 30, [string]$Save = '', [switch]$Fresh)
 $sp = $PSScriptRoot
 $mods = "$env:LOCALAPPDATA\victory\mods"
 $log = "$mods\ViceConsole.log"; $run = "$mods\ViceConsole.run"
 $sd = 'C:\src\gta6-save-editor\research\pso\skipdrive.py'
 $g = & "$sp\livetest.ps1" g   # always gamectl2.ps1 (the keys-file helper)
 $state = "$sp\lt\skipstate.json"; $full = "$sp\lt\skiploop.log"
+if ($Fresh -and (Test-Path $state)) { Remove-Item $state; 'fresh: the driver starts from the game as it is now' }
 $content = '35d4c724|5ccd7730|16a2ba4b|3a48571f|b5dacfe6|587765de'
 # Missions that start by themselves the moment they become available (seen live: Building a Life, Home Sweet Home)
 # are armed with 'flow arm' right before the pass that leads to them (live 2026-12-10: all three of the second entry
@@ -37,7 +39,7 @@ $arms = @(
   @{ after = 'flow pass 0x57992DCC'; nodes = @('9FD70CAD', '553AED00', 'A03CE927'); cycles = 2200 }
 )
 $last = 'A03CE927'   # once this one is passed the run is over
-$burstNodes = @(); $idleLimit = 40; $gotBefore = 0
+$burstNodes = @(); $idleLimit = 40; $gotBefore = 0; $marked = @(); $armUntil = Get-Date
 $end = (Get-Date).AddMinutes($Minutes); $steps = 0; $idle = 0; $late = 0; $accept = $false; $same = 0; $lastSig = ''; $burstAt = -1; $nothing = 0
 function Flag { $p = Get-Process victory -ErrorAction SilentlyContinue; if (-not $p) { return '?' }; "$(python -I "$sp\lt\runnerflag.py" $p.Id $log)".Trim() }
 Set-Content $run @('flow active 5000', 'flow finished 5000')   # a fresh listing: after a stop the driver has none to read
@@ -53,6 +55,7 @@ while ($steps -lt $Max -and (Get-Date) -lt $end) {
   if ($o.Count -gt 1 -and $o[1] -match 'no new listing|older than the step|no complete flow') {
     if ($burstAt -ge 0 -and $burstNodes -contains $last) {   # a long burst is running: has it passed the last node yet?
       $all = Get-Content $log -Raw; $new = $all.Substring([Math]::Min($burstAt, $all.Length))
+      if ($new -match 'nothing armed') { "ARM REFUSED: $(($new -split "`n" | Where-Object { $_ -match 'nothing armed' } | Select-Object -First 1).Trim())"; Set-Content $run '# skiploop: arm refused'; break }
       $got = @($burstNodes | Where-Object { $new -match "node 0x$_  content GUID[^\n]*\n[^\n]*calling the result handler" })
       if ($got.Count -ne $gotBefore) { $gotBefore = $got.Count; "  {0:HH:mm:ss} burst has passed: {1}" -f (Get-Date), ($got -join ', ') }
       if ($got -contains $last) {
@@ -66,13 +69,17 @@ while ($steps -lt $Max -and (Get-Date) -lt $end) {
   }
   $idle = 0; $steps++
   Add-Content $full ("--- {0:HH:mm:ss} flag {1}`n{2}" -f (Get-Date), $flag, ($o -join "`n"))
-  # the burst's outcome: the node was passed if the console shows the handler call for it since the burst
+  # the armed nodes' outcome: a node was passed if the console shows the handler call for it since it was armed.
+  # They come on minutes apart (live 2026-12-10: 11:38:47, 11:39:36, 11:40:39), so the watch lasts until all are
+  # passed or the arm's time is up, not just until the next listing.
   if ($burstAt -ge 0) {
     $all = Get-Content $log -Raw; $new = $all.Substring([Math]::Min($burstAt, $all.Length))
     foreach ($bn in $burstNodes) {
-      if ($new -match "node 0x$bn  content GUID[^\n]*\n[^\n]*calling the result handler") { "  burst: $bn passed, telling the driver: $(python -I "$sp\lt\markpassed.py" $state $bn)" } else { "  burst: $bn was not passed by the burst" }
+      if ($marked -notcontains $bn -and $new -match "node 0x$bn  content GUID[^\n]*\n[^\n]*calling the result handler") { $marked += $bn; "  armed: $bn passed, telling the driver: $(python -I "$sp\lt\markpassed.py" $state $bn)" }
     }
-    $burstAt = -1; $idleLimit = 40
+    $pend = @($burstNodes | Where-Object { $marked -notcontains $_ })
+    if ($pend.Count -and (Get-Date) -lt $armUntil) { "  still armed: $($pend -join ', ') (ViceHook passes each on the frame it comes on)" }
+    else { if ($pend.Count) { "  armed but not passed in time: $($pend -join ', ')" }; $burstAt = -1; $idleLimit = 40 }
     if ($burstNodes -contains $last -and $new -match "node 0x$last  content GUID[^\n]*\n[^\n]*calling the result handler") {
       "DONE: $last (the chapter 2 opening) was passed at about {0:HH:mm:ss}; the driver's own target check no longer applies" -f (Get-Date)
       Set-Content $run '# skiploop: done'; break
@@ -106,6 +113,10 @@ while ($steps -lt $Max -and (Get-Date) -lt $end) {
     }
     # 'nothing to do': the next chain node is not there yet. Seen live after Tourist Trap: its fan-out was still
     # unfolding a minute later. List again and let the driver plan from what it sees then, up to 15 times.
+    if (($o -join ' ') -match 'DIAGNOSIS nothing to do' -and $burstAt -ge 0) {   # the next step is an armed node not on yet
+      "  nothing to do while $(($burstNodes | Where-Object { $marked -notcontains $_ }) -join ', ') is armed: listing again in 8 s"
+      Set-Content $run @('wait 8000', 'flow active 5000', 'flow finished 5000'); $accept = $true; Start-Sleep 8; continue
+    }
     if (($o -join ' ') -match 'DIAGNOSIS nothing to do' -and $nothing -lt 15) {
       $nothing++; "  nothing to do yet, listing again ($nothing of 15)"
       Set-Content $run @('wait 8000', 'flow active 5000', 'flow finished 5000'); $accept = $true; continue
@@ -120,9 +131,10 @@ while ($steps -lt $Max -and (Get-Date) -lt $end) {
     foreach ($arm in $arms) {
       $i = -1; for ($k = 0; $k -lt $L.Count; $k++) { if ($L[$k].StartsWith($arm.after)) { $i = $k } }
       if ($i -lt 0) { continue }
-      $pre = if ($i) { @($L[0..($i - 1)]) } else { @() }
+      $pre = @(if ($i) { $L[0..($i - 1)] })   # @() outside: a one-line prefix would otherwise unroll to a string
       $L = $pre + @("flow arm $($arm.nodes -join ' ')") + @($L[$i..($L.Count - 1)])
       $burstNodes = $arm.nodes; $burstAt = (Get-Item $log).Length; $idleLimit = 40 + [int]($arm.cycles / 4)
+      $marked = @(); $armUntil = (Get-Date).AddSeconds($arm.cycles * 0.27)
       "  armed $($arm.nodes -join ', ') before '$($L[$i + 1])'"
       break
     }
