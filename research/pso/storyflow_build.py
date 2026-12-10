@@ -30,14 +30,32 @@ END, EPILOGUE, FINAL = 0xE53DEC41, 0x9897C896, 0xF729F426
 STATEFUL = {'8ea8f71f': 'objective', '3b9bf9ea': 'script key', 'b0e83671': 'heist state', 'd07db4dc': 'payment'}
 # the load menu's mission index (header +0x154 bits 15-8) by stat 702d5a0c, read from game-written autosaves
 # (tests-20261202: run-*, keep-*, cand-*, the real Gone Fishing autosave); Prologue 62131f35 -> 1 from the 2026-12-02 live notes
-# only. The game's table behind the other missions is not known.
+# only; int_cred 108 and Gear Up 119 from saverules.json; Taking Liberties (bil_boss) 92 from larp's own autosave
+# (save-backups/larp-ch5free-autosave-20261207, +0x154 0x73C85C00). Just a Scratch 121 is left out: two of its nodes can
+# hold the stat and the saves do not say which. The game's table (data file type 0x78, records {+8 index, +0xC stat};
+# wf2/selfstart) was not found.
 MENU_INDEX = {'62131f35': 1, '03da4607': 2, '2d7d2164': 5, 'c8513199': 8, '420623af': 18, '1a05c1ab': 20, 'f59bc26a': 21,
-              '3c9b93b4': 22, '44457a80': 35, 'd1e3e73e': 36, '34a82283': 90, '9530ab91': 134, '3aa96629': 142}
+              '3c9b93b4': 22, '44457a80': 35, 'd1e3e73e': 36, '34a82283': 90, '74367573': 92, '98c85f2a': 108,
+              'ab5b5242': 119, '9530ab91': 134, '3aa96629': 142}
 GROUP = '#08be7788'
 H = lambda x: '%08X' % x
 
 
+def awards():
+    # cash the flow's award nodes hand out when they run (SP/wf2/rewards/tools/awardnodes.json: node -> award from
+    # catalog_awards_sp.zmt; Cash = item 7c407083). Payment nodes (d07db4dc) take money and are left out.
+    f = os.path.join(SP_DIR, 'wf2', 'rewards', 'tools', 'awardnodes.json')
+    if not os.path.exists(f): return {}
+    out = {}
+    for n, x in json.load(open(f, encoding='utf-8')).items():
+        if x['type'] == 'd07db4dc': continue
+        q = sum(i['qty'] for i in (x.get('def_') or {}).get('items', []) if i['item'] == '7c407083')
+        if q > 0: out[n.upper()] = q
+    return out
+
+
 def main(sp, out):
+    global SP_DIR; SP_DIR = sp
     a47 = json.load(open(os.path.join(sp, 'a47.json')))
     rg = RS.Graph(os.path.join(sp, 'a47.json')); md = MD.G(sp)
     N = a47['#e492ee45']
@@ -136,6 +154,12 @@ def main(sp, out):
         ch = chain[inchain]['chapter'] if inchain is not None else (chain[min(after + 1, len(chain) - 1)]['chapter'] if after >= 0 else 1)
         missions.append(dict(node=H(x), name=h, id=names[h][0], title=names[h][1] or h, kind=k, chapter=ch, step=inchain,
                              at=at, nreq=len(req), req=req, reachable=d.get('reachable_from_new_game'), type=md.T[x]))
+    # starts by itself: its launch-table row (2df2f9204443fc32.zdatb) has a main script and no intro script (SP/wf2/selfstart,
+    # 14 of 14 seen in play); flow tasks fit the rule too, but for them it only means their script runs at once
+    ssf = os.path.join(sp, 'wf2', 'selfstart', 'selfstart.json')
+    if os.path.exists(ssf):
+        ss = json.load(open(ssf, encoding='utf-8'))
+        for m in missions: m['selfStart'] = bool(ss.get(m['node'], {}).get('selfStart')) and m['kind'] != 'flowtask'
     missions.sort(key=lambda m: (m['at'], m['nreq'], m['title'], m['node']))
     for i, m in enumerate(missions): m['order'] = i; del m['at']
     # chapter titles (walkthrough) and the first chain step of each chapter
@@ -151,7 +175,7 @@ def main(sp, out):
                 guid=guid, cprops=cprops, beh=beh, content=content, names=names, alias=alias, filt=filt,
                 backfill=BACKFILL, oceanBeach=OCEAN_BEACH, statFreeze=STAT_FREEZE, noDiscovery=NO_DISCOVERY,
                 chain=chain, missions=missions, chapters=chapters, end=H(END), epilogue=H(EPILOGUE), finalMission=H(FINAL),
-                stateful=STATEFUL, menuIndex=MENU_INDEX)
+                stateful=STATEFUL, menuIndex=MENU_INDEX, awards=awards())
     with open(out, 'w', encoding='ascii') as f: json.dump(blob, f, separators=(',', ':'), ensure_ascii=True)
     s = open(out).read(); assert '</' not in s and '<!--' not in s   # embeds in a <script> as is
     print('wrote %s: %d bytes, %d nodes, %d chain steps, %d missions' % (out, len(s), len(ids), len(chain), len(missions)))

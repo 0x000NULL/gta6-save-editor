@@ -69,7 +69,7 @@ function load(blob) {
   const G = { n, P, cprops, tok, content, beh: blob.beh, names: blob.names, alias: blob.alias, filt: new Set(blob.filt),
     backfill: blob.backfill, oceanBeach: new Set(blob.oceanBeach), statFreeze: blob.statFreeze, noDiscovery: new Set(blob.noDiscovery),
     guid: col(blob.guid), chapters: blob.chapters, end: parseInt(blob.end, 16), epilogue: parseInt(blob.epilogue, 16),
-    finalMission: parseInt(blob.finalMission, 16), stateful: blob.stateful, root: ids[blob.root], menuIndex: blob.menuIndex || {}, start: blob.start || null };
+    finalMission: parseInt(blob.finalMission, 16), stateful: blob.stateful, root: ids[blob.root], menuIndex: blob.menuIndex || {}, start: blob.start || null, awards: blob.awards || {} };
   G.chain = blob.chain.map((s, i) => ({ ...s, i, ids: s.nodes.map(h => parseInt(h, 16)) }));
   G.missions = blob.missions.map(m => ({ ...m, id32: parseInt(m.node, 16) }));
   G.byNode = new Map(G.missions.map(m => [m.id32, m]));
@@ -551,8 +551,11 @@ function write(G, texts, B, S0, r, out, why, { ahead = new Set(), drop = false }
   for (const [k, h] of Object.entries(BLOCK)) { const t = JSON.stringify(B[k].o); if (t !== texts[h]) res[h] = t; }
   const onOffer = [...r.active.keys()].filter(x => CONTENT.has(ty(G, x)) && MISSION_KINDS.has(G.content.get(x)?.[1])).map(x => HX(x) + ' ' + title(G, x));
   const waiting = [...r.active.keys()].filter(x => G.stateful[ty(G, x)]).map(x => `${HX(x)} ${G.stateful[ty(G, x)]}`);
+  // cash the flow's award nodes hand out (storyflow.json awards): the ones this run executed. The engine does not write it
+  // (it lives in Inventory_2): the page adds it to the player's cash when asked
+  const awarded = [...new Set(r.log.filter(e => e[0] === 'activated').map(e => HX(e[1])))].filter(h => G.awards[h]).map(h => ({ node: h, cash: G.awards[h] }));
   const report = {
-    target: why, chapter: out.chapter, passes: out.passes, pushes: out.pushes, holds: out.holds, markers: out.markers,
+    target: why, awards: awarded, cash: awarded.reduce((a, x) => a + x.cash, 0), chapter: out.chapter, passes: out.passes, pushes: out.pushes, holds: out.holds, markers: out.markers,
     active: [S0.active.size, r.active.size], finished: [S0.finished.size, r.finished.size],
     completionsAdded: comp.filter(h => !S0.completions.includes(h)), completionsRemoved: dropped, aheadRecords: [...ahead], stat702: stat, storyPct: story, totalPct: total, headerPct: done ? total : story,
     label: '(Autosave) ' + ((G.names[stat] || [])[1] || stat),
@@ -676,6 +679,7 @@ function rewind(G, texts, target, opts = {}) {
   const S1 = read(G, after), R = r.report;
   R.completionsAdded = S1.completions.filter(c => !S0.completions.includes(c)); R.completionsRemoved = S0.completions.filter(c => !S1.completions.includes(c));
   R.active = [S0.active.size, S1.active.size]; R.finished = [S0.finished.size, S1.finished.size]; R.rewind = true; R.aheadRecords = [];
+  R.awards = []; R.cash = 0;   // the missions replayed up to the target paid out when they were first played
   R.notWritten = ['what the missions after the target wrote by their own scripts stays: money, items, vehicles, phone texts, unlocks, script-only tokens and flags', ...R.notWritten];
   return { texts: res, report: R };
 }

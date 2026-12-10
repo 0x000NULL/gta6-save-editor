@@ -43,7 +43,7 @@ for (const d of fs.readdirSync(root)) for (const v of fs.readdirSync(path.join(r
       return [ch[0], ch[4], (rows.find(r => r[0] === 'Gone Fishing') || [])[1], rows.length]; })()`);
     ok(order[0].startsWith('Chapter 1') && order[1].startsWith('Chapter 5') && order[2] === 'done' && order[3] > 100, 'missions in flow order by chapter, Gone Fishing done: ' + order);
     // story skip through the page: Start of chapter 2, preview, Apply, rebuild; the result must be storyskip.js's own output
-    const sk = await b.evaluate(`(() => { ${MTAB}
+    const sk = await b.evaluate(`(() => { ${MTAB} GIVE = '';   // award cash to nobody: this skip is compared with the engine's own output
       const btn = [...document.querySelectorAll('#pane button')].find(x => x.textContent === 'Start of chapter 2'); if (!btn) return null;
       const before = ${ROWS}; btn.click(); let box = $('skipbox'); const txt = box.innerText, cb = box.querySelector('#dropahead');
       // D3: the checkbox for records ahead of the story starts ticked; unticking re-runs the preview without removing any
@@ -61,7 +61,7 @@ for (const d of fs.readdirSync(root)) for (const v of fs.readdirSync(path.join(r
       const K = require('../storyskip.js'), D = require('./flowdiff.js'), hex = h => (h >>> 0).toString(16).padStart(8, '0');
       ok(sk.pipe !== 'done' && sk.wake === 'offer' && /Chapter 2/.test(sk.where), `skip to chapter 2: Pipework was not done, now What's in the Bag? is on offer (${sk.pipe}, ${sk.wake}); ${sk.where}`);
       ok(/does not give/.test(sk.txt) && /Keep a backup/.test(sk.txt) && /were loaded in the game/.test(sk.txt) && /earlier build/.test(sk.txt) && /one more mission result/.test(sk.txt) && /Saves made by this page were loaded/.test(sk.txt) && /Not tested yet: playing missions yourself/.test(sk.txt)
-        && /can start by itself/.test(sk.txt) && !/\b(?=[0-9a-f]*[0-9])[0-9a-f]{8}\b/i.test(sk.txt), 'the preview (simple mode, no hex) says what a skip does not give, to keep a backup, how far it is tested, and that the chapter\'s first mission can start by itself');
+        && /starts by itself/.test(sk.txt) && /Skip past/.test(sk.txt) && !/\b(?=[0-9a-f]*[0-9])[0-9a-f]{8}\b/i.test(sk.txt), 'the preview (simple mode, no hex) says what a skip does not give, to keep a backup, how far it is tested, and that the chapter\'s first mission can start by itself');
       if (sk.drop) ok(sk.drop[0] > 0 && sk.drop[1] > 0 && sk.drop[2] === 0 && sk.drop[3] === sk.drop[1] && sk.drop[4], `records ahead of the story: ${sk.drop[0]} in the save, the ticked box removes ${sk.drop[1]}, unticked ${sk.drop[2]}`);
       else console.log('skip  no records ahead of the story in this save: no checkbox');
       ok(sk.dirty.length > 0 && sk.dirty.every(h => Object.values(K.BLOCK).includes(h)), 'only story blocks changed: ' + sk.dirty.join(' '));
@@ -94,6 +94,15 @@ for (const d of fs.readdirSync(root)) for (const v of fs.readdirSync(path.join(r
         [...document.querySelectorAll('#pane button')].find(x => x.textContent.startsWith('Undo')).click();
         return [st, n, STORY.docs.filter(d => d.dirty).length, name, rec, word !== undefined, hdr() === h0]; })()`);
       ok(cp[0] === 'done' && cp[1] > 0 && cp[2] === 0 && (!cp[4] || cp[5]) && cp[6], 'Complete on the first named mission on offer marks it done (a new record sets the load-menu word); Undo restores the loaded blocks and the header fields: ' + cp);
+      // the skip's award cash, given to the one with more room: that cash goes up by it (at most the cap), Undo takes it back
+      const gc = await b.evaluate(`(() => { ${LOAD} ${MTAB} GIVE = undefined;
+        [...document.querySelectorAll('#pane button')].find(x => x.textContent === 'Start of chapter 2').click();
+        const cash = PREVIEW.r.report.cash, who = GIVE, e = () => cashEntries().find(x => x.label === who), v0 = e() ? Number(e().doc.literal(e().n)) : null;
+        const shown = /pay \\$[\\d,]+ from the story's own awards/.test($('skipbox').innerText);
+        [...$('skipbox').querySelectorAll('button')].find(x => x.textContent === 'Apply').click(); const v1 = e() ? Number(e().doc.literal(e().n)) : null;
+        [...document.querySelectorAll('#pane button')].find(x => x.textContent.startsWith('Undo')).click();
+        return [cash, who, v0, v1, Number(e() ? e().doc.literal(e().n) : -1), shown, STORY.docs.filter(d => d.dirty).length]; })()`);
+      ok(gc[0] > 0 && gc[1] && gc[3] === Math.min(20000, gc[2] + gc[0]) && gc[4] === gc[2] && gc[5] && gc[6] === 0, 'skip to chapter 2 pays the award cash into ' + gc[1] + ' (' + gc.join(', ') + '); Undo takes it back');
       // Go back: the last story step done goes back on offer, the preview says what going back keeps; Undo restores
       const gb = await b.evaluate(`(() => { ${LOAD} ${MTAB}
         const bs = [...document.querySelectorAll('#pane button[data-back]')]; let btn, name;   // the last one a replay from a new game reaches

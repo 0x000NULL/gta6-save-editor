@@ -648,7 +648,7 @@ const GROUPS = [
 ];
 // The simple view: only the tabs with plain-language editors, and their wording. Expert mode adds the rest.
 const SIMPLE = { Characters: ['Jason & Lucia', 'How Jason and Lucia feel about each other'], Stats: ['Stats', 'Kills, distances, skills and other numbers the game counts'],
-  Inventory: ['Items', 'What you carry and keep at home, and how many'], 'Money & business': ['Money', 'Cash in the wallet and the house stash'],
+  Inventory: ['Items', 'What you carry and keep at home, and how many'], 'Money & business': ['Money', 'The cash Jason and Lucia carry'],
   Vehicles: ['Cars', 'Your cars: plate and body damage'], 'Story & missions': ['Missions', 'Every mission in story order: skip the story to any mission, a chapter or the end'],
   'Collectables & map': ['Collectibles', 'Every collectible, by set'] };
 let EXPERT = false; try { EXPERT = localStorage.getItem('gta6edit.expert') === '1'; } catch { }
@@ -671,9 +671,9 @@ function renderTabs() {
 }
 // Quick changes: whole edits in one click, each through the setters the tabs use (so the list before download names them and
 // each undoes there). The caps are the game's (CAPS); a recipe whose data this build of the page lacks is not offered.
-const CAPS = { wallet: 20000, bank: 20000 };
+const CAPS = { wallet: 20000, bank: 20000 };   // the cash item's slot f8248dc6 holds at most 20000 (catalog_sp.zmt; a save with 52,480 came back 20,000)
 const RECIPES = [
-  { id: 'money', label: 'Max money', about: () => `$${CAPS.wallet.toLocaleString()} in the wallet and $${CAPS.bank.toLocaleString()} in the house stash, the most the game keeps`,
+  { id: 'money', label: 'Max money', about: () => `$${CAPS.wallet.toLocaleString()} for Jason and $${CAPS.bank.toLocaleString()} for Lucia, the most the game lets each carry`,
     run: () => { const c = cashEntries(); if (!c.length) throw new Error('this save has no cash items yet: the story hands them out in the prologue');
       for (const e of c) if (CAPS[e.label] !== undefined) setCash(e, String(CAPS[e.label])); return `cash set to the game's limits`; } },
   { id: 'collect', label: 'All collectibles', about: () => 'every collectible of every set marked found',
@@ -811,7 +811,8 @@ function renderItemsPlain(pane, doc, k) {
   const p = el('div', 'panel'); pane.append(p);
   p.innerHTML = '<h3>Items</h3><p class="note">Change a count to give yourself more of something (ammo counts were tested in game). Only items with a name in the game\'s English text are listed; expert mode shows the rest.</p>';
   const invs = get(blockRoot(doc, k).node, '$0x789bdd41'); if (!invs) return;
-  const rows = [], WHERE = { c0000003: 'Carried', c0000002: 'House stash' };   // c0000003 holds the wallet, c0000002 the $20,000-capped stash
+  // the item database gives inventory c0000002 to Lucia (owner joaat('player_lucia')) and c0000003 to Jason (wf2/rewards caps.json)
+  const rows = [], WHERE = { c0000003: 'Jason', c0000002: 'Lucia' };
   invs.items.forEach(inv => { const where = WHERE[hx(Number(BigInt(doc.literal(get(inv, '$0x3e226822'))) & 0xffffffffn))] || 'Elsewhere'; inv.keys.forEach((sk, j) => {
     const sec = inv.vals[j]; if (sec.t !== 'o' || !get(sec, '$0xb4bfeab1')) return;
     const col = h => { const n = get(get(sec, h), '$data'); return n ? n.items : []; };
@@ -884,6 +885,8 @@ function addLedgerEntry(doc, k, h, amount) {
 // bank in c0000002 (matched to the HUD's $407 and $2,480). Stats_2 keeps a copy of each (int64 #6cd9e9f2 and
 // #b2b08393 at a character scope), which lags behind; the editor sets both.
 const CASH = { item: 0x7c407083, cat: 0xf8248dc6, where: { c0000003: ['wallet', 0x6cd9e9f2], c0000002: ['bank', 0xb2b08393] } };
+// who carries each: the item database gives inventory c0000003 to Jason and c0000002 to Lucia (owner joaat('player_lucia'))
+const CASH_WHO = { wallet: "Jason's cash", bank: "Lucia's cash" };
 function cashEntries() {
   const k = blockIndex('Inventory_2'); if (k < 0) return [];
   const doc = STORY.docs[k], invs = get(blockRoot(doc, k).node, '$0x789bdd41'), out = [];
@@ -901,7 +904,7 @@ function cashEntries() {
   return out;
 }
 function setCash(e, v) {
-  const old = e.doc.literal(e.n), lit = numLiteral([0, T.I64, 0], v), nm = 'Money: ' + (({ wallet: 'Wallet', bank: 'House stash' })[e.label] || e.label);
+  const old = e.doc.literal(e.n), lit = numLiteral([0, T.I64, 0], v), nm = 'Money: ' + (CASH_WHO[e.label] || e.label);
   e.doc.set(e.n, lit); remember(e.doc, e.n, nm);
   const sk = blockIndex('Stats_2');
   if (e.stat && sk >= 0) for (const r of statRows(STORY.docs[sk], sk)) if (r.a === e.stat && STORY.docs[sk].literal(r.n) === old) { STORY.docs[sk].set(r.n, lit); remember(STORY.docs[sk], r.n, nm + ', the copy the game keeps in its stats'); }
@@ -914,11 +917,11 @@ function renderMoney(pane) {
   const cash = cashEntries();
   if (!cash.length) p.append(el('p', 'muted', 'No cash items in this save yet (they appear once the story gives you money).'));
   for (const e of cash) {
-    const row = el('div', 'leaf', `<span class="k"><b>${esc(EXPERT ? e.label : ({ wallet: 'Wallet', bank: 'House stash' })[e.label] || 'Other cash')}</b></span> <span class="note">$</span>`);
+    const row = el('div', 'leaf', `<span class="k"><b>${esc(EXPERT ? `${CASH_WHO[e.label] || 'Other cash'} (${e.label}, inventory ${e.inv})` : CASH_WHO[e.label] || 'Other cash')}</b></span> <span class="note">$</span>`);
     const inp = el('input', 'v'); inp.value = e.doc.literal(e.n);
     inp.onchange = () => { try { setCash(e, inp.value.replace(/[$,\s]/g, '')); inp.value = e.doc.literal(e.n); inp.classList.add('changed'); inp.classList.remove('badv');
-      if (e.label === 'bank' && BigInt(inp.value) > 20000n) status('The bank is the house stash: the game caps it at $20,000 on load.', 'bad'); } catch (er) { inp.classList.add('badv'); inp.title = er.message; } };
-    row.append(inp); if (e.label === 'bank') row.append(el('span', 'note', EXPERT ? ' house stash: the game caps it at $20,000' : ' at most $20,000; the game lowers anything above that'));
+      if (CAPS[e.label] !== undefined && BigInt(inp.value) > BigInt(CAPS[e.label])) status(`The game lowers ${CASH_WHO[e.label]} to $${CAPS[e.label].toLocaleString()} when it loads the save.`, 'bad'); } catch (er) { inp.classList.add('badv'); inp.title = er.message; } };
+    row.append(inp); if (CAPS[e.label] !== undefined) row.append(el('span', 'note', ` at most $${CAPS[e.label].toLocaleString()}; the game lowers anything above that`));
     p.append(row);
   }
   if (!EXPERT) return;
@@ -949,13 +952,15 @@ function renderMoney(pane) {
 }
 // Story skip (storyskip.js on STORYFLOW): every mission in flow order with its state, and actions that move the story the
 // way the game's flow runner would. A preview comes first; applying replaces only the blocks the engine changed.
-let SKIPG = null, PREVIEW = null, UNDO = null, ENDING = 'A', DROP = true;
+let SKIPG = null, PREVIEW = null, UNDO = null, ENDING = 'A', DROP = true, GIVE;   // GIVE: whose cash gets the skip's award cash ('' nobody)
 const skipG = () => SKIPG || (SKIPG = StorySkip.load(STORYFLOW));
 const storyTexts = () => Object.fromEntries(STORY.c.jsav.entries.map((e, k) => [hx(e.hash), STORY.docs[k].result()]));
 const KIND = { storymission: 'story mission', contactmission: 'contact mission', charactermission: 'side job', flowtask: 'task', hangout: 'hangout' };
 const untitled = m => !m.title || /^[0-9a-f]{8}$/.test(m.title);
 const mTitle = m => !untitled(m) ? m.title : EXPERT && m.title ? '#' + m.title : 'an unnamed ' + (KIND[m.kind] || 'mission');
 const cap = s => s[0].toUpperCase() + s.slice(1);
+const selfStarter = (G, ids) => ids.map(x => G.byNode.get(typeof x === 'number' ? x : parseInt(x, 16))).find(m => m && m.selfStart) || null;
+const chapterSelf = (G, c) => selfStarter(G, G.chain[c.firstStep].ids);
 const button = (label, cls, f) => { const b = el('button', cls, esc(label)); b.type = 'button'; b.onclick = e => { e.preventDefault(); f(); }; return b; };
 function flowRows(G, texts) {   // one row per chain step (its variants folded) or per other mission, in flow order
   const rows = [], byStep = new Map();
@@ -979,9 +984,9 @@ function storyWhere(G, S, rows) {   // the chapter from the game's own markers: 
   return { ch, text: C[ch - 1].title + '.' + then };
 }
 // run(G, texts, opts) with the options as they are at click time (outcome, removing records ahead of the story)
-function previewSkip(label, run, chapterStart) {
+function previewSkip(label, run, chapterStart, self) {
   const G = skipG(), texts = storyTexts(), base = Object.values(StorySkip.BLOCK).map(h => texts[h]);
-  try { const r = run(G, texts, { ending: ENDING, dropAhead: DROP }); const after = { ...texts, ...r.texts }; PREVIEW = { label, run, chapterStart, r, base, rows: flowRows(G, after), S: StorySkip.read(G, after) }; }
+  try { const r = run(G, texts, { ending: ENDING, dropAhead: DROP }); const after = { ...texts, ...r.texts }; PREVIEW = { label, run, chapterStart, self, r, base, rows: flowRows(G, after), S: StorySkip.read(G, after) }; }
   catch (e) { PREVIEW = { label, err: e.message }; console.warn(e); }
   renderTabs(); $('skipbox')?.scrollIntoView({ block: 'nearest' });
 }
@@ -989,7 +994,13 @@ function applySkip() {
   const P = PREVIEW, texts = storyTexts(); PREVIEW = null;
   if (Object.values(StorySkip.BLOCK).some((h, i) => texts[h] !== P.base[i])) { status('The save changed after the preview: press the button again.', 'bad'); renderTabs(); return; }
   UNDO = { texts: {}, after: {}, pct: STORY.c.newCompletion, label: STORY.c.newLabel, word: STORY.c.newMenuWord, what: P.label };
-  for (const [h, t] of Object.entries(P.r.texts)) { const k = STORY.c.jsav.entries.findIndex(e => hx(e.hash) === h); UNDO.texts[k] = STORY.docs[k].result(); STORY.docs[k].replace(t); UNDO.after[k] = STORY.docs[k].result(); }
+  for (const [h, t] of Object.entries(P.r.texts)) { const k = STORY.c.jsav.entries.findIndex(e => hx(e.hash) === h); UNDO.texts[k] = STORY.docs[k].result(); STORY.docs[k].replace(t); }
+  const give = P.r.report.cash > 0 && !P.r.report.rewind && GIVE ? cashEntries().find(e => e.label === GIVE) : null;
+  if (give) {   // setCash also moves its stat copy (Stats_2, already a skip block); Inventory_2 joins the undo
+    const ki = blockIndex('Inventory_2'); if (UNDO.texts[ki] === undefined) UNDO.texts[ki] = STORY.docs[ki].result();
+    setCash(give, String(Math.min(CAPS[give.label] ?? Infinity, Number(give.doc.literal(give.n)) + P.r.report.cash))); UNDO.cash = [CASH_WHO[give.label], P.r.report.cash];
+  }
+  for (const k of Object.keys(UNDO.texts)) UNDO.after[k] = STORY.docs[k].result();
   const R = P.r.report;
   if (R.completionsAdded.length || R.completionsRemoved.length) {   // the header as the game's autosave would write it: %, label, load-menu word
     STORY.c.newCompletion = R.headerPct; STORY.c.newLabel = R.label;
@@ -1005,7 +1016,7 @@ function undoSkip() {   // only while the save is as the skip left it: undoing o
   for (const [k, t] of Object.entries(UNDO.texts)) STORY.docs[k].replace(t);
   STORY.c.newCompletion = UNDO.pct; STORY.c.newLabel = UNDO.label; STORY.c.newMenuWord = UNDO.word; UNDO = null; renderConts(); renderTabs(); refreshDirty();
 }
-const SKIP_LIMITS = '<p><b>What a skip does not give.</b> It moves the story and writes what the game writes beside it: the story flow, completion records, story markers, map entries, the pass stats and completion %. The skipped missions themselves never run, so nothing they hand out arrives: no money, weapons, items, vehicles, properties, phone contacts or texts, unlocks, social or news posts, heist or payment records. Calls, texts and timers on the way that the next mission did not need are left for the game to deliver after loading.</p>'
+const SKIP_LIMITS = '<p><b>What a skip does not give.</b> It moves the story and writes what the game writes beside it: the story flow, completion records, story markers, map entries, the pass stats and completion %. The skipped missions themselves never run, so what their own scripts hand out does not arrive: weapons, items, vehicles, properties, phone contacts or texts, unlocks, social or news posts, heist or payment records. The cash the story pays through its own award steps can be added (the box above), up to what the game lets one carry. Calls, texts and timers on the way that the next mission did not need are left for the game to deliver after loading.</p>'
   + '<p><b>Keep a backup.</b> Keep the zip you opened, or a copy of the saves folder. VIctory also backs up your current save when you import; larp has no import and makes no backup.</p>'
   + '<p><b>How far this is tested.</b> Saves made by this page were loaded in the game (3 December 2026): the end of the story and the starts of chapters 2, 3, 4 and 5, all from chapter 1 saves, one of them with missions marked done by hand. Every one loaded. After the end of the story the game was in its own after-the-finale state and wrote its autosave. The chapter 2 and 3 starts loaded into free roam and the game wrote its autosave, with the right mission in the load menu. The chapter 5 start loaded and the game wrote its autosave. At chapter 4 the chapter\'s first mission started by itself. With an older save beside it, the game opened the edited one. On a skipped chapter 3 save from an earlier build, one more mission result was given in the game and the story moved on. Not tested yet: playing missions yourself after a skip (later missions may expect money, items or unlocks that the skipped ones would have given), and browsers other than Chrome.</p>';
 const REWIND_NOTE = '<p><b>Going back.</b> The story is set back to how a new game starts and played forward to here, so the missions'
@@ -1014,7 +1025,7 @@ const REWIND_NOTE = '<p><b>Going back.</b> The story is set back to how a new ga
   + ' noted that the story never reads. Map discoveries and collectables stay too. Its result equals a skip from a new game'
   + ' to the same point in every part of the story (checked on saves from chapters 3, 5 and the end), and the game\'s own'
   + ' load checks pass, but a save gone back was not yet loaded in the game.</p>';
-const CHAPTER_NOTE = '<p><b>The chapter\'s first mission can start by itself</b>, with its cutscene, the moment the save loads. It did so at chapter 4 every time. With an earlier build it also happened once at chapter 5 and once at chapter 2 (the emulator\'s graphics then failed), but not in the last test of either; at chapter 3 it stayed on offer. To skip past it, use <b>Complete</b> on that mission\'s row before you download.</p>';
+const SELF_NOTE = t => `<p><b>${esc(t)} starts by itself.</b> It has no intro: the game launches it, with its cutscene, as soon as it is on offer, so a save stopped in front of it loads straight into the mission (the game then makes no autosave until it ends). That is how the game's own launch table describes it, and every mission seen in play behaves so (14 of 14). To get a save that loads into free roam, skip past it: its result is delivered too.</p>`;
 function skipBox(G, P) {
   const b = el('div', 'panel skip'); b.id = 'skipbox';
   const cancel = button('Cancel', '', () => { PREVIEW = null; renderTabs(); });
@@ -1031,7 +1042,18 @@ function skipBox(G, P) {
       + `<p>On offer then: ${esc(named.join(', ') || 'no named mission')}${offer.length > named.length ? ` and ${offer.length - named.length} unnamed` : ''}.</p>`
       + `<details${n <= 12 ? ' open' : ''}><summary>The ${n} mission${n === 1 ? '' : 's'} passed</summary><ol>${R.passes.map(q => `<li>${esc(name(q.node))}</li>`).join('')}</ol></details>`
       + `<p class="note">Completion records +${R.completionsAdded.length}${R.completionsRemoved.length ? ` −${R.completionsRemoved.length}` : ''}${R.completionsAdded.length || R.completionsRemoved.length ? `, completion ${R.storyPct.toFixed(2)}%.${esc(menu)}` : '.'} Story steps in progress ${R.active[0]} → ${R.active[1]}, finished ${R.finished[0]} → ${R.finished[1]}. ${R.pushes.length} world events (timers, calls, texts, places) moved on the way.</p>`
-      + (R.rewind ? `<div class="warn">${REWIND_NOTE}</div>` : '') + (P.chapterStart ? `<div class="warn">${CHAPTER_NOTE}</div>` : '') + `<div class="warn">${SKIP_LIMITS}</div>`);
+      + (R.rewind ? `<div class="warn">${REWIND_NOTE}</div>` : '') + (P.self && !R.rewind ? `<div class="warn self">${SELF_NOTE(mTitle(P.self))}</div>` : '') + `<div class="warn">${SKIP_LIMITS}</div>`);
+  if (P.self && !R.rewind && !/past it/.test(P.label)) {   // the same skip, then the mission's own result: the save stops after it
+    const past = button(`Skip past ${mTitle(P.self)} instead`, 's', () => previewSkip(`${P.label}, past ${mTitle(P.self)} (it starts by itself)`, (G, t, o) => StorySkip.skip(G, t, P.self.node, { ...o, passTarget: true }), false, null));
+    b.querySelector('.warn.self').append(past);
+  }
+  if (R.cash > 0 && !R.rewind) {   // award cash on the way (storyflow.json awards): to whom, the game's data rarely says
+    const cs = cashEntries(), room = e => (CAPS[e.label] ?? 0) - Number(e.doc.literal(e.n)), lab = el('label', 'note');
+    if (GIVE === undefined || (GIVE !== '' && !cs.some(e => e.label === GIVE))) GIVE = cs.length ? cs.slice().sort((a, b) => room(b) - room(a))[0].label : '';
+    const sel = el('select', '', [...cs.map(e => `<option value="${e.label}">${esc(CASH_WHO[e.label] || e.label)}</option>`), '<option value="">nobody</option>'].join('')); sel.value = GIVE; sel.onchange = () => { GIVE = sel.value; };
+    lab.append(`The missions passed here pay $${R.cash.toLocaleString()} from the story's own awards. Add it to `, sel, ` (at most $${CAPS.wallet.toLocaleString()} each; the game keeps no more).`);
+    const p = el('p'); p.append(lab); b.insertBefore(p, b.querySelector('details') || null);
+  }
   if (R.aheadRecords.length) {   // D3: records added by hand ahead of the story; removing the ones still ahead is the default
     const lab = el('label', 'note'), cb = el('input'); cb.type = 'checkbox'; cb.checked = DROP; cb.id = 'dropahead';
     cb.onchange = () => { DROP = cb.checked; previewSkip(P.label, P.run, P.chapterStart); };
@@ -1057,7 +1079,7 @@ function renderFlow(pane, p) {
     el('div', 'leaf', `<span class="k"><b>On offer now</b></span> ${esc(named.map(r => mTitle(r.m)).join(', ') || 'no named mission')}${offer.length > named.length ? ` and ${offer.length - named.length} unnamed` : ''}`));
   const acts = el('div', 'actions');
   for (const c of G.chapters.filter(c => c.n > 1 && c.n > where.ch))
-    acts.append(button(`Start of chapter ${c.n}`, 's', () => previewSkip(`Skip to the start of ${c.title}`, (G, t, o) => StorySkip.skip(G, t, 'chapter ' + c.n, o), true)));
+    acts.append(button(`Start of chapter ${c.n}`, 's', () => previewSkip(`Skip to the start of ${c.title}`, (G, t, o) => StorySkip.skip(G, t, 'chapter ' + c.n, o), true, chapterSelf(G, c))));
   if (where.ch < 6) acts.append(button('End of story', 's', () => previewSkip('Skip to the end of the story', (G, t, o) => StorySkip.skip(G, t, 'end', o))));
   const end = el('label', 'note', 'Protective Custody: ');
   const sel = el('select', '', '<option value="A">first outcome (default)</option><option value="B">second outcome</option>'); sel.value = ENDING; sel.onchange = () => { ENDING = sel.value; };
@@ -1074,14 +1096,14 @@ function renderFlow(pane, p) {
     const nd = st.filter(r => r.state === 'done').length;
     const det = el('details', 'colset'); det.open = c.n === where.ch;
     const sum = el('summary', '', `<b>${esc(c.title)}</b><span class="grow"></span><span class="meter"><i style="width:${Math.round(100 * nd / Math.max(1, st.length))}%"></i></span><span class="muted cnt">${nd} of ${st.length}</span>`);
-    if (c.n > 1 && c.n > where.ch) sum.append(button('Skip to the start', 's', () => previewSkip(`Skip to the start of ${c.title}`, (G, t, o) => StorySkip.skip(G, t, 'chapter ' + c.n, o), true)));
+    if (c.n > 1 && c.n > where.ch) sum.append(button('Skip to the start', 's', () => previewSkip(`Skip to the start of ${c.title}`, (G, t, o) => StorySkip.skip(G, t, 'chapter ' + c.n, o), true, chapterSelf(G, c))));
     else if (c.n > 1 && c.n <= where.ch && nd > 0) sum.append(button('Go back to the start', 's ghost', () => previewSkip(`Go back to the start of ${c.title}`, (G, t, o) => StorySkip.rewind(G, t, 'chapter ' + c.n, o), true)));
     det.append(sum);
     const t = el('table', 'grid missions');
     shown.forEach((r, i) => {
       const m = r.m, d = desc(m), waits = r.state === 'not yet' ? m.waits.map(k => G.chain.find(s => s.key === k)).sort((a, b) => a.i - b.i).map(s => mTitle(s)) : [];
       const tr = el('tr', { done: 'done', 'on offer': 'offer', 'cut off': 'cut' }[r.state] || '',
-        `<td class="num">${i + 1}</td><td>${r.step !== null ? `<b>${esc(cap(mTitle(m)))}</b>` : esc(cap(mTitle(m)))}${m.kind !== 'storymission' ? `<span class="tag">${KIND[m.kind]}</span>` : ''}`
+        `<td class="num">${i + 1}</td><td>${r.step !== null ? `<b>${esc(cap(mTitle(m)))}</b>` : esc(cap(mTitle(m)))}${m.kind !== 'storymission' ? `<span class="tag">${KIND[m.kind]}</span>` : ''}${G.byNode.get(parseInt(m.node, 16))?.selfStart ? '<span class="tag" title="It starts by itself, with its cutscene, as soon as it is on offer: a save stopped in front of it loads straight into it">starts by itself</span>' : ''}`
         + (EXPERT ? ` <span class="muted">${esc(r.parts.map(x => x.node + (x.id ? ' ' + x.id : '')).join(', '))}</span>` + (r.ahead ? '<span class="tag" title="Its completion record is in the save, but the story has not reached it (added by hand)">record only</span>' : '') : '')
         + (d ? `<div class="desc">${esc(d)}</div>` : '') + (waits.length ? `<div class="desc">after ${esc(waits.length > 3 ? waits.slice(0, 2).join(', ') + ` and ${waits.length - 2} more` : waits.join(', '))}</div>` : '') + '</td><td class="st"></td>');
       const cell = tr.lastChild;
@@ -1092,7 +1114,7 @@ function renderFlow(pane, p) {
         cell.append('on offer ');
         const x = r.offer.node;   // the code is read on click: the outcome select can change after the tab was drawn
         const b = button('Complete', 's', () => previewSkip(`Complete ${mTitle(m)}`, (G, t, o) => StorySkip.complete(G, t, x, parseInt(x, 16) === G.finalMission && o.ending === 'B' ? 1 : 0, o))); b.dataset.node = x; cell.append(b);
-      } else { const b = button('Skip story to here', 's', () => previewSkip(`Skip the story to ${mTitle(m)}`, (G, t, o) => StorySkip.skip(G, t, m.node, o))); b.dataset.node = m.node; cell.append(b); }
+      } else { const b = button('Skip story to here', 's', () => previewSkip(`Skip the story to ${mTitle(m)}`, (G, t, o) => StorySkip.skip(G, t, m.node, o), false, selfStarter(G, [m.node]))); b.dataset.node = m.node; cell.append(b); }
       t.append(tr);
     });
     if (shown.length < rs.length) t.append(el('tr', '', `<td></td><td class="desc" colspan="2">and ${rs.length - shown.length} missions the game gives no name (expert mode lists them)</td>`));
