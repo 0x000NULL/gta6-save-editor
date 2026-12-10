@@ -27,7 +27,12 @@ Before anything is written the page lists what changes, in the words the tabs sh
 (`… ORIGINAL backup ….zip`; "Back up original" in the bar does it any time). A save that does not hold what every
 save of build 1.0.2.1 holds (`gamebuild.py` `SAVE`: header and document versions, `MasterVersion.saveVersion`, the
 82 blocks of the schema) gets a warning naming the difference, and its download needs a tick. Quick changes above
-each tab: max money (the game's caps), all collectibles (every one the save lists), each through the tabs' setters.
+each tab, each through the tabs' setters: max money ($20,000 each for Jason and Lucia, the cash slot's cap),
+all collectibles (every one the save lists), everything unlocked (818 items the game's own awards unlock and nothing
+locks again: `names/mkunlocks.py`; not checked in game). The Money and Items tabs name inventories c0000003 and
+c0000002 as Jason's and Lucia's (the item database's owners), not "wallet" and "house stash" as before.
+The offline research behind these, the self-starting missions, the award cash, the endings and the paint names:
+`research/pso/findings/wf2.md`.
 The story save's 82 blocks are all named, and every field is typed from the game's own
 save schema (its parser reflection data), so lists can grow and shrink and new entries
 carry the fields the game writes. Tabs group the blocks: characters, stats, inventory,
@@ -62,6 +67,8 @@ variable `SP`.
     python jsgen.py         # wbsnap.json -> wbsign.js (the signer compiled to JS)
     node wbtest.js          # wbsign.js against the native signer's 40 vectors
     python mkaes.py         # aesdata.json from the exe's AES tables + ctx-story.bin
+    python schema/vehparts.py <data.rpf 4709429e5ea758d5.bin> vehparts.json H:/GTA6/research-scratch/wf2/paint
+    python names/mkunlocks.py H:/GTA6/research-scratch/wf2/unlocks/unlocks.json unlocktargets.json
     python -I research/pso/storyflow_build.py H:/GTA6/research-scratch storyflow.json   # the story skip's data
     node research/pso/mkstart.js <larp's (Autosave) Prologue v1 dir>   # adds the new game's start state (going back)
     python -I mkeditor.py build/editor.html   # embeds storyskip.js and storyflow.json too (page ~2.9 MB)
@@ -214,11 +221,14 @@ rows leave (collectables and so on; the game's autosaves after a load agree to 1
 formula's terms fitted on the Lab Fees saves (0.02 x stat 986f9d9b + 0.01 x 7f85cc27 + 0.076508): a story row raised
 by hand without its total (the real manual save) would leave less than nothing. +0x154 (`StorySkip.menuWord`): total
 % and story % (each min(127, round(1.27 x %))) and the index of the last completed mission in the game's mission
-list (the table behind it is not found); that index is known for 13 missions (storyflow.json `menuIndex`, read
-from game autosaves), else the old one stays and the load menu shows the old name until the game's first autosave.
-Not written: what the skipped missions' own scripts hand out (money, bank ledger, items, vehicles, contacts and
-texts, unlocks, social / news, heist and payment records, objective records, script-only tokens), stat 6c7628d0, the
-2c89e9c5 counters.
+list (a stored field of records from a data file of type 0x78 that was not found: findings/wf2.md); that index is
+known for 16 missions (storyflow.json `menuIndex`, read from game autosaves), else the old one stays and the load menu
+shows the old name until the game's first autosave.
+Award cash: the cash the story's own award nodes pay on the way (storyflow.json `awards`, from catalog_awards_sp) is in
+the report (`cash`, `awards`); the page adds it to Jason's or Lucia's cash, capped at $20,000 (the preview asks whom:
+the data rarely says). Not written: what the skipped missions' own scripts hand out (bank ledger, items, vehicles,
+contacts and texts, unlocks, social / news, heist and payment records, objective records, script-only tokens), stat
+6c7628d0, the 2c89e9c5 counters.
 
 Proven how: the 18 results from Lab Fees to chapter 2 were delivered live on 2026-12-02 and the game wrote its own
 saves on the way; the engine reproduces those steps (`test/skiptest.js`). Loaded in the game on 2026-12-03 (the final
@@ -249,13 +259,16 @@ candidate, run-N test folders moved aside). The user's real saves as they were b
 again, plus the end-of-story save in SARC0001. The live-test tools are in `research/live` (see "Files"); the game is
 driven only through VIctory's keys file and PrintWindow.
 
-Limits: the chapter's first mission can start by itself the moment a chapter-start save loads (chapter 4 every time,
-chapters 5 and 2 once each; at chapter 3 it stayed on offer); "Complete" on its row skips past it. With the drop
+Limits: a mission with no intro script starts by itself as soon as it is on offer (the launch table; 14 of 14 seen in
+play fit, findings/wf2.md): 27 story missions, tagged "starts by itself" in the Missions tab. A skip that stops in front
+of one warns and offers "Skip past it instead" (its result delivered too), so the save loads into free roam. With the drop
 unticked, a hand-added record of a mission the skip passes stays as it was and the pass hook adds nothing for it (the
 game's rule), so its backfill and last-mission stat are missing; with the drop (the default) that record counts as not
 there and the pass writes them. Side jobs the way to the end never starts keep their hand-added records, and they can
-bring the story % to 100 before the end (the preview says so). Many side jobs off the chain cannot be reached. Which
-ending each Protective Custody outcome gives is not known.
+bring the story % to 100 before the end (the preview says so). Many side jobs off the chain cannot be reached.
+Protective Custody (read from its script, not checked in game): ending A (code 0) is shooting Mendez, or taking his
+deal with Jason and Lucia's relationship at 3/4 or 4/4, and then Brian gives The End of the Road and one more job;
+ending B (code 1) is taking the deal at 1/4 or 2/4.
 
 Going back (`StorySkip.rewind`): `unwind` puts what the story graph and the pass hook own in the six blocks back to
 the game's first autosave of a new game (storyflow.json `start`, made by `research/pso/mkstart.js` from larp's own

@@ -32,11 +32,15 @@ Paths: REPO = this folder, SP = `H:/GTA6/research-scratch` (see README "Building
 7. **Game text and lists (rpf).** Extract the new `data.rpf` text table and data files with vicerpf, then:
    `names/mkmissions.py` → `missiontext.json`, `names/mkitems.py` → `itemnames.json`,
    `names/mkcollectibles.py` → `collectibles.json`, `schema/vehparts.py` → `vehparts.json`
-   (README "Inputs that are never committed" gives each input file). `names/texttab.py` hard-codes string offsets:
-   check its self-check first.
+   (README "Inputs that are never committed" gives each input file; vehparts.py takes the paint research folder too).
+   `names/texttab.py` hard-codes string offsets: check its self-check first. The unlock list (`names/mkunlocks.py`)
+   and the research in `H:/GTA6/research-scratch/wf2` (launch table, awards, unlock catalog, paint chain; see
+   `research/pso/findings/wf2.md`) read the game's data files: redo them from the new archives.
 8. **Story flow (rpf + exe).** The flow decode (`research/pso`, record in `research/pso/FLOW.md`) and
-   `research/pso/storyflow_build.py SP storyflow.json`. If the story data did not change, `storyflow.json` carries
-   over: `node test/skiptest.js` and `node test/mkskip.js --selftest` tell.
+   `research/pso/storyflow_build.py SP storyflow.json` (it also reads SP/wf2 for selfStart and awards), then
+   `node research/pso/mkstart.js <the new build's (Autosave) Prologue>` for going back. If the story data did not
+   change, `storyflow.json` carries over: `node test/skiptest.js`, `node test/rewindtest.js` and
+   `node test/mkskip.js --selftest` tell.
 9. **Build and test.** `node test/all.js` (builds the page, runs every test and the game's own load checks on every
    output). All ok, then a save from the new build edited, loaded in the game (live, on a copy) before a deploy.
 10. **Ship.** Deploy per README "Deploying", and say on the page which build it is for.

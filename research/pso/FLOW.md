@@ -32,8 +32,13 @@ vicerpf when needed (also not copied: rpf-packs, rpf-core_restofworld*, rpf-stor
   parked-real-saves, which is gone).
 - The game is driven only through VIctory's keys file and PrintWindow (research/live/gamectl2.ps1): the Windows
   session is remote and has no foreground window when nobody watches.
-- Open: '## Not solved' (the mission-list table behind +0x154, playing on after a skip, rewards of skipped missions,
-  more of Route J). ViceHook's flow commands are released since ViceHook 0.4.0 (2026-12-10), with 'flow arm'.
+- Open: '## Not solved' (the mission-list table behind +0x154, playing on after a skip, the script-paid rewards of
+  skipped missions, more of Route J). ViceHook's flow commands are released since ViceHook 0.4.0 (2026-12-10), with
+  'flow arm'.
+- 2026-12-10 evening, offline only (findings/wf2.md): which missions start by themselves (launch table: no intro
+  script; 14 of 14), the story's award cash (flow award nodes, checked on the live-pass saves), the cash caps and whose
+  inventory is whose, the completion weights, the unlock flags, the Protective Custody endings, the paint names. The
+  editor uses them; going back in the story (StorySkip.rewind, test/rewindtest.js) is new too.
 
 ## Save side (block ScriptFlow, d9851844)
 `ScriptSaveBlock/ScriptFlow/$0x45a134ec/$0xb1c573d9`:
@@ -741,8 +746,10 @@ skip', final load tests); the save the game opens = newest header time, and the 
 - After the skip (2026-12-03): playing missions by hand after a skip (only one live pass, Dealer's Choice on a
   chapter 3 save, was given; past loading, the rest is the model's prediction); the rewards and other writes of the
   skipped missions' own scripts (money, items, phone contacts, ScriptContentPersistent flags) are not written and not
-  compared with a played save; browsers other than Chrome; the game's mission-list table behind the +0x154 index
-  (13 values known, storyflow.json menuIndex; any other last mission keeps the old name until the first autosave);
+  compared with a played save (the flow's own award cash is now known and the page can add it: findings/wf2.md);
+  browsers other than Chrome; the game's mission-list table behind the +0x154 index (16 values known, storyflow.json
+  menuIndex; records of a data file of type 0x78, hash D88CCB88, not found; any other last mission keeps the old name
+  until the first autosave); a save gone back in the story (rewind) and the new quick changes were not loaded in game;
   the Missions list shows a mission finished in the session that left neither a completion record nor a result token
   as not yet done (a content node that exited leaves no trace in the save), and a skip to it is refused with nothing
   changed (second review, 'Offline skip').
