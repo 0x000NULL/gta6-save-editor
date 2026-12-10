@@ -121,8 +121,10 @@ Deploying: copy `build/editor.html` to `projects.ethanaldrich.net/site/gta6-save
 the steps in that repo's README ("GTA VI save editor"). Each deploy of this page needs the owner's OK; the site's
 standing approval does not cover it. Deployed 2026-11-30 (first), 2026-12-03 07:10 (Missions tab and story skip,
 the build of commit a019ede), 2026-12-03 09:21 (five help texts and one source comment corrected, no change in
-behaviour: seven lines; the build of commit da6c795) and 2026-12-07 10:01 (larp, and the padding at the end of the
-story text). The live page is `build/editor.html` of commit fd66e4b: 2,887,285 bytes, sha256 48556cf5…221bf53a.
+behaviour: seven lines; the build of commit da6c795), 2026-12-07 10:01 (larp, and the padding at the end of the
+story text) and 2026-12-10 (the list of changes, the backup, the build check, write back, going back, quick changes,
+self-starting missions, award cash, paint names). The live page is `build/editor.html` of commit fb08706: 2,946,481
+bytes, sha256 50666889…475beecc.
 
 ## Inputs that are never committed
 
