@@ -93,6 +93,7 @@ table.missions tr.cut td{color:var(--muted)}
 .actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 0}
 .panel.skip{border:2px solid var(--accent);margin:14px 0 4px}
 .warn{background:var(--soft);border-radius:10px;padding:2px 14px;font-size:13px;max-width:85ch}
+.sw[hidden]{display:none}.sw{display:inline-block;width:1.2em;height:1.2em;border-radius:4px;vertical-align:middle;border:1px solid var(--line)}
 #pane>.quick{margin:10px 0 4px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 #buildwarn{margin:10px 0;border-left:4px solid var(--bad)}#review ul{padding-left:20px}#review li{margin:3px 0}#review li button{margin-left:8px}#review .from{text-decoration:line-through;opacity:.7}
 td.ok{font-weight:600}
@@ -1242,9 +1243,10 @@ function renderParts(p, doc, k, it, idx) {
     if (!slot) { tr.children[1].textContent = 'not in catalogue'; tr.children[2].textContent = nm(id); t.append(tr); continue; }
     const opts = VEHPARTS.slots[slot]; tr.children[1].textContent = `${nm(slot)} (${opts.length})`;
     const sel = el('select', 'v'); sel.innerHTML = opts.map((o, j) => `<option value="${o}"${o === id ? ' selected' : ''}>${j + 1}: ${esc(nm(o))}</option>`).join('');
-    sel.onchange = () => { const v = parseInt(sel.value, 16);
+    const sw = el('span', 'sw'), paint = () => { const c = (VEHPARTS.colours || {})[sel.value]; sw.hidden = !c; if (c) { sw.style.background = c; sw.title = c; } };
+    sel.onchange = () => { const v = parseInt(sel.value, 16); paint();
       [v & 255, v >> 8 & 255, v >> 16 & 255, v >>> 24].forEach((b, j) => { if (+doc.literal(nodes[at + j]) !== b) doc.set(nodes[at + j], String(b)); }); };
-    tr.children[2].append(sel); t.append(tr);
+    paint(); tr.children[2].append(sel, ' ', sw); t.append(tr);
   }
   det.append(t); p.append(det);
 }
