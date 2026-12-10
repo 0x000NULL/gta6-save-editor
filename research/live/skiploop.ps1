@@ -14,7 +14,8 @@
 # RUNNER PAUSED: the runner object's flag at +0x20 was 0 while the mission Building a Life was in progress (it had
 # started by itself the moment it became available, the player standing at its start) and a pass sent then was
 # not applied. So the flag is read before every step and the loop stops when it is 0: never pass into a running
-# mission. Building a Life gets a burst of pass attempts right behind the Clear Skies pass that makes it available.
+# mission. Building a Life is armed ('flow arm', ViceHook 0.4.0) right before the Clear Skies pass that makes it
+# available: ViceHook passes it on the frame it comes on.
 param([int]$Max = 250, [int]$Minutes = 28, [int]$Behind = 30, [string]$Save = '')
 $sp = $PSScriptRoot
 $mods = "$env:LOCALAPPDATA\victory\mods"
@@ -24,7 +25,9 @@ $g = & "$sp\livetest.ps1" g   # always gamectl2.ps1 (the keys-file helper)
 $state = "$sp\lt\skipstate.json"; $full = "$sp\lt\skiploop.log"
 $content = '35d4c724|5ccd7730|16a2ba4b|3a48571f|b5dacfe6|587765de'
 # Missions that start by themselves the moment they become available (seen live: Building a Life, Home Sweet Home)
-# are passed by a burst of attempts placed right behind the pass that leads to them: one round every ~0.15 s.
+# are armed with 'flow arm' right before the pass that leads to them (live 2026-12-10: all three of the second entry
+# passed, chapter 2 autosaved). Until 0.4.0 this was a burst of pass attempts behind it, one round every ~0.15 s;
+# 'cycles' still sets how long the loop waits for them (about 0.27 s a cycle).
 $arms = @(
   @{ after = 'flow pass 0xEA7EAE22'; nodes = @('9958F01A'); cycles = 30 },                # Clear Skies -> Building a Life
   # Tourist Trap -> Home Sweet Home (starts by itself) -> ~4.5 min -> Discharge Time (starts by itself when loaded
@@ -117,10 +120,10 @@ while ($steps -lt $Max -and (Get-Date) -lt $end) {
     foreach ($arm in $arms) {
       $i = -1; for ($k = 0; $k -lt $L.Count; $k++) { if ($L[$k].StartsWith($arm.after)) { $i = $k } }
       if ($i -lt 0) { continue }
-      $burst = @(); 1..$arm.cycles | ForEach-Object { $burst += 'wait 120'; foreach ($bn in $arm.nodes) { $burst += "flow pass 0x$bn 0" } }
-      $L = @($L[0..$i]) + $burst + @($L[($i + 1)..($L.Count - 1)])
+      $pre = if ($i) { @($L[0..($i - 1)]) } else { @() }
+      $L = $pre + @("flow arm $($arm.nodes -join ' ')") + @($L[$i..($L.Count - 1)])
       $burstNodes = $arm.nodes; $burstAt = (Get-Item $log).Length; $idleLimit = 40 + [int]($arm.cycles / 4)
-      "  burst armed: $($arm.cycles) rounds of pass attempts on $($arm.nodes -join ', ') behind '$($L[$i])'"
+      "  armed $($arm.nodes -join ', ') before '$($L[$i + 1])'"
       break
     }
     Set-Content $run $L

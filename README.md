@@ -150,9 +150,9 @@ Game-derived, kept beside the scripts and ignored by git. Back them up.
   save), `finalseries.ps1` (the series of 2026-12-03), `pageskip.js` (a skip through the built page in headless
   Chrome, writes the save), `written.js`, `stamp.js` and smaller checks. Their outputs go to `research/live/lt`
   (git-ignored); the outputs of the 2026-12-02/03 runs are in SP `lt/`. The console lines they send (`flow`,
-  `flow pass`, `flow active`, `flow ctl` and so on) are ViceHook's flow commands, which exist only on the
-  local branch `flow-commands` of the vicehook repo (commit ec9a31d; not pushed, not in the 0.3.0 release); the
-  tests ran with a ViceHook.dll built from that tree on 2026-12-02.
+  `flow pass`, `flow active`, `flow ctl` and so on) are ViceHook's flow commands, released in ViceHook 0.4.0
+  (2026-12-10; the tests of 2026-12-02/03 ran with a build of its branch). `skiploop.ps1` arms the missions that
+  start by themselves with 0.4.0's `flow arm` instead of a burst of `flow pass` lines.
 
 ## Story skip
 

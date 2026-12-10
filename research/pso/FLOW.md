@@ -8,13 +8,14 @@ take it as an argument or as the environment variable SP. Of story000.rpf only t
 (rpf-story000/story000.rpf/98b264c880a63667.rpf, the flow graph archive, and two .zmt); extract the rest again with
 vicerpf when needed (also not copied: rpf-packs, rpf-core_restofworld*, rpf-story000_restofworld).
 
-## Where things stand (2026-12-03)
+## Where things stand (2026-12-03; ViceHook lines 2026-12-10)
 - Route R (ViceHook 'flow pass' calls a content node's own result handler, as if the mission was passed): run live
   2026-12-02, Lab Fees -> chapter 2 in 17 passes; the game autosaved and the saves reload ('Live tests 2026-12-02').
 - Route S (saves written offline): REPO/storyskip.js runs the story graph forward and writes what the game writes on
   a pass. Its saves for the starts of chapters 2-5 and the end of the story, made by the page, loaded in the game,
   which wrote its own autosaves on them except at chapter 4 (final load tests, last bullets of 'Offline skip').
-- Route J (the game's built-in jump, 'flow jump'): decoded and built into ViceHook, never run live.
+- Route J (the game's built-in jump, 'flow jump'): first run live 2026-12-10 (ViceHook 0.4.0): from the chapter 2
+  entry, 'flow jump 33EE17F7' reached Girls' Trip in 192 frames ('Live tests 2026-12-10').
 - The result: storyskip.js with storyflow.json (research/pso/storyflow_build.py), the page's Missions tab (Start of
   chapter 2-5, End of story), test/mkskip.js as its command line; deployed 2026-12-03 with the editor
   (projects.ethanaldrich.net/gta6-save-editor/editor.html). Use and tests: REPO/README.md, 'Story skip'.
@@ -32,7 +33,7 @@ vicerpf when needed (also not copied: rpf-packs, rpf-core_restofworld*, rpf-stor
 - The game is driven only through VIctory's keys file and PrintWindow (research/live/gamectl2.ps1): the Windows
   session is remote and has no foreground window when nobody watches.
 - Open: '## Not solved' (the mission-list table behind +0x154, playing on after a skip, rewards of skipped missions,
-  ViceHook's flow commands not released (local branch flow-commands only), Route J live).
+  more of Route J). ViceHook's flow commands are released since ViceHook 0.4.0 (2026-12-10), with 'flow arm'.
 
 ## Save side (block ScriptFlow, d9851844)
 `ScriptSaveBlock/ScriptFlow/$0x45a134ec/$0xb1c573d9`:
@@ -80,9 +81,8 @@ PSO variant with sections PSIN, LSCH (schema), LENM (enums), LSNS, LGID, LRSC, C
   VIctory's keys file and PrintWindow with research/live/gamectl2.ps1 (end of 'Offline skip').
 
 ## Driving the flow live (ViceHook `flow`, tested 2026-12-01)
-(Later, 2026-12-03: the flow commands are only on ViceHook's local branch flow-commands (commit ec9a31d, not
-pushed; src/flow.cpp new); the released 0.3.0 has none of them. The DLL in the game's mods folder was built from
-that tree on 2026-12-02 15:34.)
+(Later: the flow commands were on a local ViceHook branch until 2026-12-10; they are released in ViceHook 0.4.0,
+with 'flow arm' added and the script thread found through ViceHook's TLS slot search.)
 ViceHook 0.3.0 `flow` / `flow active` / `flow post NODE PORT` (vicehook src/flow.cpp) finds the script runner
 (program 0x08D17348, type 15749) in the VM heaps and lists its in-progress dictionary: the live list matched the
 save's 209 in-progress ids exactly. `flow post 0x9A9828EC 0x362E5B2F` (kind 0 = finish, port completed) was applied on
@@ -425,6 +425,21 @@ Tools built (VH = vicehook repo; REPO = this repo):
   loadpath_blocks.py, loadpath_check.py <container dir> <dump.json> (run it on every built candidate), vhflow_check.py
   <SP> <VH>/src/flow.cpp. resultcall_sketch.cpp is the untested first sketch, superseded by flow.cpp.
 
+## Live tests 2026-12-10: flow arm and Route J (ViceHook 0.4.0)
+- VIctory, from the game's autosave 'Recalibration' (tests-20261202/keep-v127-14-missions), real saves parked by
+  livetest.ps1 and checked against REALBAK after. 09:58:28 'flow arm 9FD70CAD 553AED00 A03CE927', then 'flow pass
+  0xC86B8CD3' (Tourist Trap). flow arm passed Home Sweet Home 09:59:54, Discharge Time 10:01:14 and mtl_wake
+  10:02:11, each on the frame it came on (listening 1, runner ticking); no mission started. The game autosaved
+  10:03:09 '(Autosave) What's in the Bag?' (kept: save-backups/tests-20261210/keep-arm-chapter2-v93): the chapter 2
+  entry of the 2026-12-02 final run, in 4.7 minutes instead of 7 and with no console burst.
+- Route J: then 'flow jump 33EE17F7 timeout=6000' (Girls' Trip, three chain steps on): StopFlow, Jump with one id
+  (flags 30, restart 1), done after 192 frames, IsRunning true, active nodes 577 -> 689, runner context changed; the
+  game's clock went to night and Girls' Trip was active and listening (on offer) half a minute later. Not checked:
+  what the jump wrote for the steps in between, and a save after it (the game was closed before one).
+- larp (updated to dd35cab, run on a copy of its data): ViceHook 0.4.0's self-test passed, 'flow' and 'flow ctl'
+  found the runner through the new slot search (program at 0xEA7000000 there, not 0x550000000), and 'flow arm
+  531D79BB' passed Doggie Bag (an offer) in the frame it was armed.
+
 ## Live tests 2026-12-02: Route R works (17 passes, Lab Fees -> chapter 2 state)
 Run by the lead on copies of the Lab Fees container (real saves parked; helpers livetest.ps1, skiploop.ps1,
 lt_active.py, maintained in research/live; ViceHook pass 4 build of 12:30). Logs: mods/ViceConsole.log,
@@ -698,14 +713,14 @@ skip', final load tests); the save the game opens = newest header time, and the 
   the Missions list shows a mission finished in the session that left neither a completion record nor a result token
   as not yet done (a content node that exited leaves no trace in the save), and a skip to it is refused with nothing
   changed (second review, 'Offline skip').
-- ViceHook: the flow commands are on the local branch flow-commands only (commit ec9a31d, src/flow.cpp; not
-  pushed), not in a release (0.3.0 has none); the installed DLL is a build of that tree. Not built: a pass armed inside the plugin (frame-exact) in place
-  of the console burst of skiploop.ps1.
+- ViceHook: the flow commands are released in 0.4.0 (2026-12-10), and 'flow arm' (a pass armed inside the plugin,
+  given on the frame the node comes on) replaces skiploop.ps1's console bursts there. skiploop.ps1 with 'flow arm'
+  has not run end to end: the live test of 2026-12-10 sent the same lines by hand.
 - Route R: whether the map offer disappears after the content-off (0x2B2DB50 not decoded); the
   real-path D247 argument (f_17AE5E inst.+56.+64) vs C; the T5043 stat path (f_288B7C); content name hash for nodes
   outside the 19-node chain (needs the T13046.s0 lookup); effect of the 833d9a19 request natives
   (_0x3A5FF20611E0852E / _0x95B2FC8B4221753B); binder T20563 lifetime.
-- Route J (never run live; step 3 of the procedure): who updates the dirty T7817 service (candidate e435bf6c T1073.v7
+- Route J (one live run, 2026-12-10, below; the rest of the procedure's step 3 not done): who updates the dirty T7817 service (candidate e435bf6c T1073.v7
   f_2CD25); fade command natives; store ready byte in a live session; what fills T3839's WhenAll collection
   (T18486.s0); whether anything switches the old offers (BE16EF50 / 3A0F4AB6) and 587765de GUIDs off after the swap;
   consumer of runner+216 / +224; T2182 s3 name; frame phase of 0x29ED110 / 0x29ED500, pause mask, default of
