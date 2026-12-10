@@ -297,7 +297,7 @@ for (const d of fs.readdirSync(root)) for (const v of fs.readdirSync(path.join(r
       const cash = cashEntries().map(e => e.label + '=' + e.doc.literal(e.n)), cs = collectibleSets(), left = [...cs.sets.values()].flat().filter(x => cs.doc.literal(x.flag) === '0').length;
       const { out } = await buildOutputs(), r = {}; for (const f of ['0', '1']) { let s = ''; for (const x of out.get(STORY.dir + '/' + f)) s += String.fromCharCode(x); r[f] = btoa(s); }
       return { ids, msgs, cash, left, r }; })()`);
-    ok(rc.ids.includes('money') && rc.ids.includes('collect') && rc.left === 0 && rc.cash.every(x => /=20000$/.test(x)) && Object.values(rc.msgs).every(m => !/: (this save|Could)/.test(m) || /no cash/.test(m)),
+    ok(rc.ids.includes('money') && rc.ids.includes('collect') && rc.ids.includes('unlock') && rc.left === 0 && rc.cash.every(x => /=20000$/.test(x)) && Object.values(rc.msgs).every(m => !/: (this save|Could)/.test(m) || /no cash/.test(m)),
       'quick changes: max money and all collectibles applied (' + rc.cash.join(', ') + '; ' + Object.values(rc.msgs).join(' | ') + ')');
     for (const f of ['0', '1']) fs.writeFileSync(path.join(__dirname, 'out-story-recipe-' + f), Buffer.from(rc.r[f], 'base64'));
     const errs = b.events.filter(e => e.method === 'Runtime.exceptionThrown' || (e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error'));

@@ -186,6 +186,7 @@ const GUESS = /*GUESS*/;     // hash -> name found by dictionary search (likely,
 const BUILD = /*BUILD*/;   // gamebuild.py: the game build this page is for and what its story saves hold
 const SCHEMA = /*SCHEMA*/;   // {s: {struct: [base, size, members]}, b: {block: struct}}; member = [hash, type, sub, extra, count]
 const NOTES = /*NOTES*/;     // "member" or "block/member" -> what it is
+const UNLOCKS = /*UNLOCKS*/;  // names/mkunlocks.py: content hash -> [flags to set, name]: unlocked by the game's own awards, never locked again
 const VEHPARTS = /*VEHPARTS*/;  // the game's vehicle part catalogue: {slots: {slot: [part ids]}, names}
 const PART_SLOT = {}; for (const [s, ids] of Object.entries(VEHPARTS.slots)) for (const id of ids) PART_SLOT[id] = s;
 const COLLECTIBLES = /*COLLECTIBLES*/;  // {sets: {set id: name}, items: {key: [set id, number]}} from the game's collectible definitions
@@ -680,10 +681,27 @@ const RECIPES = [
     run: () => { const cs = collectibleSets(); if (!cs) throw new Error('this save has no collectibles block'); let n = 0;
       for (const items of cs.sets.values()) for (const x of items) if (cs.doc.literal(x.flag) === '0') { cs.doc.set(x.flag, '1'); n++; }
       return n ? `${n} collectible${n === 1 ? '' : 's'} marked found` : 'every collectible was found already'; } },
+  { id: 'unlock', label: 'Everything unlocked', need: () => Object.keys(UNLOCKS).length,
+    about: () => `${Object.keys(UNLOCKS).length} clothes, cosmetics, weapons and their mods, car mods and more, set as the game's own awards set them: only things nothing in the story locks again. Not checked in game yet.`,
+    run: () => {   // UnlockInfo_2_k: parallel arrays of content hashes and flag bytes (1 new, 2 unlocked, 4 visible, 8 purchasable)
+      let n = 0, seen = 0;
+      for (const name of ['UnlockInfo_2_0', 'UnlockInfo_2_1', 'UnlockInfo_2_2', 'UnlockInfo_2_3']) {
+        const k = blockIndex(name); if (k < 0) continue;
+        const doc = STORY.docs[k], root = blockRoot(doc, k).node, arr = key => get(get(root, key), '$data');
+        const hs = arr('$0xc17a88eb'), fs = arr('$0xd681b464'); if (!hs || !fs) continue;
+        hs.items.forEach((hn, i) => {
+          const t = UNLOCKS[hx(Number(doc.literal(hn)))]; if (!t || !fs.items[i]) return; seen++;
+          const v = Number(doc.literal(fs.items[i])), w = (v & 1) | t[0];   // keep 'new', never touch 0x80 (not saved)
+          if (v !== w) { doc.set(fs.items[i], String(w)); n++; }
+        });
+      }
+      if (!seen) throw new Error('none of the unlocks this page knows is in this save yet');
+      return n ? `${n} of ${seen} unlocks in this save set` : `all ${seen} were unlocked already`;
+    } },
 ];
 function quickBox() {
   const q = el('div', 'quick'); q.append(el('span', 'muted', 'Quick changes: '));
-  for (const r of RECIPES) { const b = button(r.label, 's', () => { try { const msg = r.run(); renderTabs(); refreshDirty(); status(`${r.label}: ${msg}. Download the edited save to keep it.`, 'ok'); } catch (e) { status(`${r.label}: ${e.message}`, 'bad'); } });
+  for (const r of RECIPES.filter(r => !r.need || r.need())) { const b = button(r.label, 's', () => { try { const msg = r.run(); renderTabs(); refreshDirty(); status(`${r.label}: ${msg}. Download the edited save to keep it.`, 'ok'); } catch (e) { status(`${r.label}: ${e.message}`, 'bad'); } });
     b.title = r.about(); b.dataset.recipe = r.id; q.append(b, ' '); }
   return q;
 }
@@ -1082,8 +1100,11 @@ function renderFlow(pane, p) {
     acts.append(button(`Start of chapter ${c.n}`, 's', () => previewSkip(`Skip to the start of ${c.title}`, (G, t, o) => StorySkip.skip(G, t, 'chapter ' + c.n, o), true, chapterSelf(G, c))));
   if (where.ch < 6) acts.append(button('End of story', 's', () => previewSkip('Skip to the end of the story', (G, t, o) => StorySkip.skip(G, t, 'end', o))));
   const end = el('label', 'note', 'Protective Custody: ');
-  const sel = el('select', '', '<option value="A">first outcome (default)</option><option value="B">second outcome</option>'); sel.value = ENDING; sel.onchange = () => { ENDING = sel.value; };
-  end.title = 'The mission Protective Custody has two outcomes. Which ending each one gives has not been checked. The choice only matters when a skip or Complete passes that mission.'; end.append(sel); acts.append(end);
+  const sel = el('select', '', '<option value="A">Ending A: shoot Méndez (default)</option><option value="B">Ending B: take Méndez\'s deal</option>'); sel.value = ENDING; sel.onchange = () => { ENDING = sel.value; };
+  // billionaireprecinctassault (ee3186af): 'Shoot' reports code 0; 'Take Deal' reports 0 when Jason and Lucia's relationship is
+  // 3/4 or 4/4 and 1 at 1/4 or 2/4 (wf2/unlocks/endings.md). Read from the script, not checked in game.
+  end.title = 'At the end of Protective Custody you shoot Méndez or take his deal. Ending A (shooting him, or taking the deal while Jason and Lucia are close, 3/4 or 4/4): Brian gives The End of the Road, which starts in the Keys, and offers one more job after it. Ending B (taking the deal at 1/4 or 2/4): Méndez gives The End of the Road, without that job. Read from the mission\'s script; not checked in game. The choice only matters when a skip or Complete passes that mission.';
+  end.append(sel); acts.append(end);
   if (UNDO) acts.append(button('Undo: ' + UNDO.what, 's ghost', undoSkip));
   p.append(acts);
   if (PREVIEW) p.append(skipBox(G, PREVIEW));
