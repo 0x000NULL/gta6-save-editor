@@ -5,7 +5,9 @@
 import struct, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-EXE = r'H:\GTA6\GTA6.Xbox.v1.0.2.1\game_scarlett_master.exe'
+sys.path.insert(0, HERE)
+import gamebuild as G
+EXE = G.EXE
 
 def _exe_reader(path):
     b = open(path, 'rb').read()
@@ -20,12 +22,9 @@ def _exe_reader(path):
         raise ValueError(hex(rva))
     return at
 
-IN_RVA = 0x60c5be0                       # 16 x 256-byte input encodings
-T_RVA = {name: rva for name, rva in [    # 16 x 256 u32 round tables, named by RVA low bits as in the asm
-    ('6be0', 0x60c6be0), ('6fe0', 0x60c6fe0), ('73e0', 0x60c73e0), ('77e0', 0x60c77e0),
-    ('7be0', 0x60c7be0), ('7fe0', 0x60c7fe0), ('83e0', 0x60c83e0), ('87e0', 0x60c87e0),
-    ('8be0', 0x60c8be0), ('8fe0', 0x60c8fe0), ('93e0', 0x60c93e0), ('97e0', 0x60c97e0),
-    ('9be0', 0x60c9be0), ('9fe0', 0x60c9fe0), ('a3e0', 0x60ca3e0), ('a7e0', 0x60ca7e0)]}
+IN_RVA = G.AES_IN                       # 16 x 256-byte input encodings
+# 16 x 256 u32 round tables, 0x400 apart, named by their 1.0.2.1 RVA low bits as in the asm (the names are keys only)
+T_RVA = {f'{0x6be0 + 0x400 * i:x}': G.AES_T0 + 0x400 * i for i in range(16)}
 
 def load_tables(exe=EXE):
     at = _exe_reader(exe)

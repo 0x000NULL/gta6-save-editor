@@ -4,6 +4,7 @@ global.WBSIGN = require('./wbsign.js');
 const fs = require('fs'), path = require('path'), C = require('./savecore.js');
 const root = process.argv[2];
 const eq = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+const log = console.log; console.log = (...a) => { if (a.includes(false)) process.exitCode = 1; log(...a); };   // any false check fails the run
 // the JSAV tail as the game writes it: one zero at least, then past the next multiple of 16 (text length -> total)
 for (const [g, total] of [[14, 32], [15, 48], [16, 48], [17, 48]])
   if (C.buildJsav({ ver: 3, ncode: 0, nscript: 0, entries: [], order: [], gaps: ['x'.repeat(g)] }).length !== total) throw new Error('JSAV tail padding is wrong for a text of ' + (16 + g));

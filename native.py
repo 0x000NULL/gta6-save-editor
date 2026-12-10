@@ -1,18 +1,19 @@
 # Maps the title exe's sections at its preferred base in THIS process and calls its pure save-MAC routines
 # natively (Unicorn lacks AVX). No imports are bound: only code that calls none of them may be called.
 #   native.py   self-check: signer-final on the finalize-time context reproduces the save's tag
-import ctypes, struct, os
+import ctypes, struct, os, sys
 from ctypes import wintypes
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-EXE = r'H:\GTA6\GTA6.Xbox.v1.0.2.1\game_scarlett_master.exe'
-BASE = 0x140000000
+sys.path.insert(0, HERE)
+import gamebuild as G
+EXE, BASE = G.EXE, G.BASE
 k32 = ctypes.WinDLL('kernel32', use_last_error=True)
 k32.VirtualAlloc.restype = ctypes.c_void_p
 k32.VirtualAlloc.argtypes = [ctypes.c_void_p, ctypes.c_size_t, wintypes.DWORD, wintypes.DWORD]
 
-OK = 0x21a4eec3
-SIGN_FINAL, VERIFY_UPDATE, SIGN_UPDATE = 0x5604180, 0x5603940, 0x5604100
+OK = G.CRYPTO_OK
+SIGN_FINAL, VERIFY_UPDATE, SIGN_UPDATE = G.SIGN_FINAL, G.VERIFY_UPDATE, G.SIGN_UPDATE
 _mapped = False
 
 def map_title(exe=EXE):
@@ -30,7 +31,7 @@ def map_title(exe=EXE):
         _, vsz, va, rsz, raw = struct.unpack_from('<8sIIII', b, so + 40 * i)
         ctypes.memmove(BASE + va, b[raw:raw + min(rsz, vsz or rsz)], min(rsz, vsz or rsz))
     _bind_crt(b, pe)
-    rc = fn(0x5601240, 0)()                     # the crypto library's own lazy init (tables, heap table)
+    rc = fn(G.CRYPTO_INIT, 0)()                     # the crypto library's own lazy init (tables, heap table)
     if rc != OK: raise RuntimeError(f'crypto init failed: {rc:#x}')
     _mapped = True
 

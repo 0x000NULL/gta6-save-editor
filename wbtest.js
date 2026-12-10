@@ -11,3 +11,5 @@ for (const v of snap.vectors) {
   if (tag === v.tag) tagOk++; else console.log('TAG MISMATCH len', msg.length, tag, v.tag);
 }
 console.log(`ctx ${ctxOk}/${snap.vectors.length}  tags ${tagOk}/${snap.vectors.length}  ${((Date.now() - t0) / snap.vectors.length).toFixed(0)} ms/sign`);
+// the tags are the test (the context check masks only part of the scratch area: 5/40 match, as always)
+process.exitCode = tagOk === snap.vectors.length ? 0 : 1;

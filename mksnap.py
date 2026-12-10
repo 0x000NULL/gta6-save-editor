@@ -3,11 +3,11 @@
 #   mksnap.py  -> wbsnap.json
 import sys, os, ctypes, json, random, base64, struct
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import native as N, signer, x86i
+import native as N, signer, x86i, gamebuild as G
 N.map_title()
 
 def fresh_ctx():
-    p = ctypes.c_void_p(); assert N.fn(0x5603f60, 2)(N.BASE + signer.SIGN_KEY_RVA, ctypes.addressof(p)) == N.OK
+    p = ctypes.c_void_p(); assert N.fn(G.SIGN_OPEN, 2)(N.BASE + signer.SIGN_KEY_RVA, ctypes.addressof(p)) == N.OK
     return p.value
 def update(c, msg):
     buf = ctypes.create_string_buffer(msg, max(1, len(msg))); assert N.fn(N.SIGN_UPDATE, 3)(c, ctypes.addressof(buf), len(msg)) == N.OK
@@ -19,7 +19,7 @@ lengths = [0, 1, 55, 56, 63, 64, 65, 127, 128, 129, 300, 1000] + [random.randran
 for n in lengths:
     msg = bytes(random.getrandbits(8) for _ in range(n))
     c = fresh_ctx(); update(c, msg); after = ctypes.string_at(c, 0x538)
-    out = ctypes.create_string_buffer(32); cpu = x86i.CPU(); cpu.call(0x5604180, c, ctypes.addressof(out))
+    out = ctypes.create_string_buffer(32); cpu = x86i.CPU(); cpu.call(G.SIGN_FINAL, c, ctypes.addressof(out))
     tag = signer.sign(msg); assert out.raw == tag, 'interpreter mismatch'
     pages |= {p for p in cpu.pages if not (c >> 12 <= p <= (c + 0x538) >> 12) and not (ctypes.addressof(out) >> 12 == p)}
     executed |= {a - N.BASE for a in cpu.code}

@@ -1,5 +1,7 @@
-import re, collections
-d = open(r'H:/GTA6/GTA6.Xbox.v1.0.2.1/game_scarlett_master.exe','rb').read()
+import re, collections, os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import gamebuild as G
+d = open(G.EXE, 'rb').read()
 strs = set(m.group().decode() for m in re.finditer(rb'[A-Za-z_][A-Za-z0-9_ ]{2,63}', d))
 strs |= set(m.group().decode('utf-16le') for m in re.finditer(rb'(?:[A-Za-z_0-9 ]\x00){3,64}', d))
 tok = collections.Counter()

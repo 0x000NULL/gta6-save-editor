@@ -4,8 +4,9 @@
 import sys, struct, collections
 from capstone import Cs, CS_ARCH_X86, CS_MODE_64
 from capstone.x86 import X86_OP_IMM, X86_OP_MEM, X86_REG_RIP
-EXE = r'H:\GTA6\GTA6.Xbox.v1.0.2.1\game_scarlett_master.exe'
-BASE = 0x140000000
+import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gamebuild as G
+EXE, BASE = G.EXE, G.BASE
 b = open(EXE, 'rb').read()
 pe = struct.unpack_from('<I', b, 0x3c)[0]; n = struct.unpack_from('<H', b, pe + 6)[0]
 so = pe + 24 + struct.unpack_from('<H', b, pe + 20)[0]
