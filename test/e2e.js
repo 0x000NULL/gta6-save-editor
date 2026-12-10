@@ -94,6 +94,15 @@ for (const d of fs.readdirSync(root)) for (const v of fs.readdirSync(path.join(r
         [...document.querySelectorAll('#pane button')].find(x => x.textContent.startsWith('Undo')).click();
         return [st, n, STORY.docs.filter(d => d.dirty).length, name, rec, word !== undefined, hdr() === h0]; })()`);
       ok(cp[0] === 'done' && cp[1] > 0 && cp[2] === 0 && (!cp[4] || cp[5]) && cp[6], 'Complete on the first named mission on offer marks it done (a new record sets the load-menu word); Undo restores the loaded blocks and the header fields: ' + cp);
+      // Go back: the last story step done goes back on offer, the preview says what going back keeps; Undo restores
+      const gb = await b.evaluate(`(() => { ${LOAD} ${MTAB}
+        const bs = [...document.querySelectorAll('#pane button[data-back]')], btn = bs[bs.length - 1], name = btn.closest('tr').children[1].firstChild.textContent; btn.click();
+        const txt = $('skipbox').innerText, back = PREVIEW.r.report.rewind;
+        [...$('skipbox').querySelectorAll('button')].find(x => x.textContent === 'Apply').click();
+        const st = (${ROWS}.find(r => r[0] === name) || [])[1], n = STORY.docs.filter(d => d.dirty).length;
+        [...document.querySelectorAll('#pane button')].find(x => x.textContent.startsWith('Undo')).click();
+        return [bs.length, name, back, /Going back/.test(txt) && /not yet loaded in the game/.test(txt), st, n, STORY.docs.filter(d => d.dirty).length]; })()`);
+      ok(gb[0] > 0 && gb[2] && gb[3] && gb[4] === 'offer' && gb[5] > 0 && gb[6] === 0, 'Go back to the last story step done puts it on offer again, the preview says what stays; Undo restores: ' + gb);
       // the same, with a completion % edit (Stats_2) after the skip: Undo must refuse rather than drop that edit
       const cu = await b.evaluate(`(() => { ${LOAD} ${MTAB}
         [...document.querySelectorAll('#pane tr.offer button')].find(x => !/^an unnamed/.test(x.closest('tr').children[1].firstChild.textContent)).click();

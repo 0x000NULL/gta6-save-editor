@@ -33,6 +33,8 @@ for (const [tag, dir] of [['LF', LF], ['REAL', REAL]]) {
   py(`gamecheck ${tag}: e2e story skip`, [dir], 'gamecheck.py', 'test/out-story-skip-0', 'test/out-story-skip-1');
 }
 node('skiptest: engine vs the game\'s own saves', [SP, 'H:/GTA6/save-backups/tests-20261202'], 'test/skiptest.js');
+node('rewindtest: going back = the forward skip from a new game', ['H:/GTA6/save-backups/larp-saves-20261207-before-ch5', 'H:/GTA6/save-backups/tests-20261202'], 'test/rewindtest.js');
+py('gamecheck: a rewound save', ['H:/GTA6/save-backups/tests-20261202'], 'gamecheck.py', 'test/out-story-rewind-0', 'test/out-story-rewind-1');
 node('mkskip --selftest', [SP], 'test/mkskip.js', '--selftest');
 node('flowdiff --selftest', [SP], 'test/flowdiff.js', '--selftest');
 

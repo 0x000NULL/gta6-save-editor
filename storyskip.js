@@ -7,6 +7,7 @@
 //   StorySkip.missions(G, texts)            -> every mission in flow order with its state in this save
 //   StorySkip.menuWord(G, word, report)      -> the load menu's header word (blob 0 +0x154) after a skip
 //   StorySkip.aheadOf(G, state)              -> completion records ahead of the story (added by hand; see aheadOf)
+//   StorySkip.rewind(G, texts, target, opts) -> like skip, for a target the story is already past (see unwind)
 //   StorySkip.read(G, texts) / verify(G, texts) / play(...) for tests
 // texts = { '<block hash hex>': block text } for at least ScriptFlow d9851844, ScriptGameCompletion 5299e475, ContentTags
 // 8496351d, ScriptContentPersistent c5c89169, Discovery 940e954d, Stats_2 0635cbd9. Only these blocks are ever changed.
@@ -68,7 +69,7 @@ function load(blob) {
   const G = { n, P, cprops, tok, content, beh: blob.beh, names: blob.names, alias: blob.alias, filt: new Set(blob.filt),
     backfill: blob.backfill, oceanBeach: new Set(blob.oceanBeach), statFreeze: blob.statFreeze, noDiscovery: new Set(blob.noDiscovery),
     guid: col(blob.guid), chapters: blob.chapters, end: parseInt(blob.end, 16), epilogue: parseInt(blob.epilogue, 16),
-    finalMission: parseInt(blob.finalMission, 16), stateful: blob.stateful, root: ids[blob.root], menuIndex: blob.menuIndex || {} };
+    finalMission: parseInt(blob.finalMission, 16), stateful: blob.stateful, root: ids[blob.root], menuIndex: blob.menuIndex || {}, start: blob.start || null };
   G.chain = blob.chain.map((s, i) => ({ ...s, i, ids: s.nodes.map(h => parseInt(h, 16)) }));
   G.missions = blob.missions.map(m => ({ ...m, id32: parseInt(m.node, 16) }));
   G.byNode = new Map(G.missions.map(m => [m.id32, m]));
@@ -615,6 +616,70 @@ function menuWord(G, w, R) {
   return { word: ((w & 0x300ff) | (i === undefined ? w & 0xff00 : i << 8) | p(R.storyPct) << 18 | p(R.totalPct) << 25) >>> 0, known: i !== undefined };
 }
 
+// ------------------------------------------------------------------------------------------------ going back
+// What the story graph and the pass hook own in the six blocks (everything else there was written by the missions' own scripts
+// or by play: map discoveries, collectables, script tokens and flags the graph never reads, stats). unwind() puts these parts back as the game's
+// first autosave of a new game has them (storyflow.json 'start', research/pso/mkstart.js), so a forward skip from there
+// reaches any target, also one the save is past. What the later missions' scripts wrote stays: it cannot be told apart.
+function owned(G) {
+  if (G.owned) return G.owned;
+  // tokens it writes (fea4e5f0, holders, results) and tokens it tests (token tests, components): a script token the graph tests
+  // decides the way a replay takes, so it goes back to the new game's value too, as a forward skip from a new game has it
+  const tokens = new Set([...G.P['7bf6dc5f'].values(), ...G.P['6e4a88bf'].values(), ...(G.cprops['6e4a88bf']?.values() || [])]);
+  for (const m of G.tok.values()) for (const v of m.values()) for (const t of [].concat(v)) tokens.add(t);
+  const comps = new Set([...G.filt, ...Object.values(G.backfill).flat(), ...OCEAN_ADDS]);
+  return (G.owned = { tokens, flags: new Set([...G.P['e9806307'].values()]), guids: new Set(G.guid.values()), comps });
+}
+function startOf(G, texts) {   // the owned parts of a save, as plain data (mkstart.js stores the game's Prologue autosave's)
+  const B = open(texts), S = stateOf(B), O = owned(G), fl = B.flow.body['$0xb1c573d9'];
+  return {
+    active: [...S.active].map(([x, [k, m]]) => [x, k, m]), finished: S.finished.size,
+    guids: S.guids.filter(g => O.guids.has(g)), tokens: [...S.tokens].filter(t => O.tokens.has(t)).map(hx),
+    flags: [...S.flags].filter(([k]) => O.flags.has(k)).map(([k, v]) => [hx(k), v]),
+    completions: S.completions.filter(c => O.comps.has(c)).map(c => [c, S.ctype.get(c)]),
+    disc: [...S.disc].filter(([c]) => G.filt.has(c)).map(([c, v]) => [c, v]), order: S.order.filter(c => G.filt.has(c)),
+    stat702: S.stat702, activeRaw: fl['$0xaabfe8db'].length,
+  };
+}
+function unwind(G, texts) {
+  const st = G.start; if (!st) throw new Error('this build of the page has no start state (storyflow.json start)');
+  const B = open(texts), S0 = stateOf(B), O = owned(G), fl = B.flow.body['$0xb1c573d9'];
+  fl['$0xaabfe8db'] = st.active.map(([x, k, m]) => ({ '$0xe30a73b2': x | 0, '$0xfd24cf9c': k, '$0x7c27f103': m }));
+  fl['$0xe528edb8'] = [{ '$0xe30a73b2': 0 }];
+  fl['$0x93206268'] = [...st.guids.map(g => ({ '$0x7ba4461c': { '$data': g } })), ...fl['$0x93206268'].filter(g => !O.guids.has(g['$0x7ba4461c']['$data']))];
+  const tg = B.tags.body, tid = e => parseInt(dat(e['$0x964561c1']), 16), stTok = st.tokens.map(t => parseInt(t, 16));
+  tg['$0x87fcfc4b'] = tg['$0x87fcfc4b'].filter(e => !O.tokens.has(tid(e)));
+  const have = new Set(tg['$0x87fcfc4b'].map(tid));
+  for (const t of stTok) if (!have.has(t)) tg['$0x87fcfc4b'].push({ '$0x964561c1': { '$data': '0x' + hx(t) }, '$0xc4a17a2d': 0, '$0x75ccd129': 0 });
+  tg['$0x87fcfc4b'].sort((a, b) => (tid(a) & 0x1ff) - (tid(b) & 0x1ff));
+  const stFlag = new Map(st.flags.map(([k, v]) => [parseInt(k, 16), v])), cp = B.cp.body;
+  cp['$0x7e28a2a9'] = cp['$0x7e28a2a9'].filter(e => { const k = parseInt(dat(e['$0x6098a50e']), 16); if (!O.flags.has(k)) return true; if (!stFlag.has(k)) return false; e['$0xf4e53011'] = stFlag.get(k); stFlag.delete(k); return true; });
+  for (const [k, v] of stFlag) cp['$0x7e28a2a9'].push({ '$0x6098a50e': { '$data': '0x' + hx(k) }, '$0xf4e53011': v });
+  const cl = B.comp.body, keep = cl['$0x7ed0c5af'].filter(e => !O.comps.has(dat(e['$0xea0ddfb4'])));
+  cl['$0x7ed0c5af'] = [...keep, ...st.completions.map(([c, t]) => ({ '$0xea0ddfb4': { '$data': '0x' + c }, '$0x56a4ee91': t }))].sort((a, b) => bySigned(dat(a['$0xea0ddfb4']), dat(b['$0xea0ddfb4'])));
+  const ds = B.disc.body, stDisc = new Map(st.disc);
+  ds['$0xe7c7e525'] = ds['$0xe7c7e525'].filter(e => { const c = dat(e['$0xacec22be']); if (!G.filt.has(c)) return true; if (!stDisc.has(c)) return false; e['$0x56df0684'] = stDisc.get(c); stDisc.delete(c); return true; });
+  for (const [c, v] of stDisc) ds['$0xe7c7e525'].push({ '$0xacec22be': { '$data': '0x' + c }, '$0x56df0684': v });
+  ds['$0x84a65919'] = [...st.order.map(c => ({ '$data': '0x' + c })), ...ds['$0x84a65919'].filter(e => !G.filt.has(dat(e)))];
+  const rows = statRows(B.stats.body), setRow = (key, v) => { const x = rows.get(key); if (x) x.arr[x.i] = v; };
+  setRow(`702d5a0c.00000000@${STORY}`, s32(st.stat702));
+  const passedAtStart = new Set(st.completions.map(([c]) => c));
+  for (const c of S0.completions) if (G.filt.has(c) && !passedAtStart.has(c)) for (const h of [c, ...(G.alias[c] || [])]) setRow(`88b7a27f.00000000@${h}`, 0);
+  const res = {};
+  for (const [k, h] of Object.entries(BLOCK)) res[h] = JSON.stringify(B[k].o);
+  return res;
+}
+function rewind(G, texts, target, opts = {}) {
+  const S0 = read(G, texts), t1 = { ...texts, ...unwind(G, texts) };
+  const r = skip(G, t1, target, { ...opts, dropAhead: false }), after = { ...t1, ...r.texts }, res = {};
+  for (const h of Object.values(BLOCK)) if (after[h] !== texts[h]) res[h] = after[h];
+  const S1 = read(G, after), R = r.report;
+  R.completionsAdded = S1.completions.filter(c => !S0.completions.includes(c)); R.completionsRemoved = S0.completions.filter(c => !S1.completions.includes(c));
+  R.active = [S0.active.size, S1.active.size]; R.finished = [S0.finished.size, S1.finished.size]; R.rewind = true; R.aheadRecords = [];
+  R.notWritten = ['what the missions after the target wrote by their own scripts stays: money, items, vehicles, phone texts, unlocks, script-only tokens and flags', ...R.notWritten];
+  return { texts: res, report: R };
+}
+
 // ------------------------------------------------------------------------------------------------ targets and the API
 function missionOf(G, x) {
   if (typeof x === 'number') return G.byNode.get(x);
@@ -743,6 +808,6 @@ function missions(G, texts) {
   });
 }
 
-return { load, read, verify, play, skip, complete, replay, missions, aheadOf, menuWord, Runner, Search, joaat, PORT, BLOCK };
+return { load, read, verify, play, skip, complete, replay, missions, aheadOf, menuWord, rewind, unwind, startOf, Runner, Search, joaat, PORT, BLOCK };
 })();
 if (typeof module !== 'undefined') module.exports = StorySkip;

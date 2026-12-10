@@ -987,6 +987,12 @@ function undoSkip() {   // only while the save is as the skip left it: undoing o
 const SKIP_LIMITS = '<p><b>What a skip does not give.</b> It moves the story and writes what the game writes beside it: the story flow, completion records, story markers, map entries, the pass stats and completion %. The skipped missions themselves never run, so nothing they hand out arrives: no money, weapons, items, vehicles, properties, phone contacts or texts, unlocks, social or news posts, heist or payment records. Calls, texts and timers on the way that the next mission did not need are left for the game to deliver after loading.</p>'
   + '<p><b>Keep a backup.</b> Keep the zip you opened, or a copy of the saves folder. VIctory also backs up your current save when you import; larp has no import and makes no backup.</p>'
   + '<p><b>How far this is tested.</b> Saves made by this page were loaded in the game (3 December 2026): the end of the story and the starts of chapters 2, 3, 4 and 5, all from chapter 1 saves, one of them with missions marked done by hand. Every one loaded. After the end of the story the game was in its own after-the-finale state and wrote its autosave. The chapter 2 and 3 starts loaded into free roam and the game wrote its autosave, with the right mission in the load menu. The chapter 5 start loaded and the game wrote its autosave. At chapter 4 the chapter\'s first mission started by itself. With an older save beside it, the game opened the edited one. On a skipped chapter 3 save from an earlier build, one more mission result was given in the game and the story moved on. Not tested yet: playing missions yourself after a skip (later missions may expect money, items or unlocks that the skipped ones would have given), and browsers other than Chrome.</p>';
+const REWIND_NOTE = '<p><b>Going back.</b> The story is set back to how a new game starts and played forward to here, so the missions'
+  + ' up to here are passed again and the ones after it are on offer or still ahead, with their completion records removed.'
+  + ' What the later missions handed out stays: money, items, cars, phone texts and unlocks, and anything their own scripts'
+  + ' noted that the story never reads. Map discoveries and collectables stay too. Its result equals a skip from a new game'
+  + ' to the same point in every part of the story (checked on saves from chapters 3, 5 and the end), and the game\'s own'
+  + ' load checks pass, but a save gone back was not yet loaded in the game.</p>';
 const CHAPTER_NOTE = '<p><b>The chapter\'s first mission can start by itself</b>, with its cutscene, the moment the save loads. It did so at chapter 4 every time. With an earlier build it also happened once at chapter 5 and once at chapter 2 (the emulator\'s graphics then failed), but not in the last test of either; at chapter 3 it stayed on offer. To skip past it, use <b>Complete</b> on that mission\'s row before you download.</p>';
 function skipBox(G, P) {
   const b = el('div', 'panel skip'); b.id = 'skipbox';
@@ -1004,7 +1010,7 @@ function skipBox(G, P) {
       + `<p>On offer then: ${esc(named.join(', ') || 'no named mission')}${offer.length > named.length ? ` and ${offer.length - named.length} unnamed` : ''}.</p>`
       + `<details${n <= 12 ? ' open' : ''}><summary>The ${n} mission${n === 1 ? '' : 's'} passed</summary><ol>${R.passes.map(q => `<li>${esc(name(q.node))}</li>`).join('')}</ol></details>`
       + `<p class="note">Completion records +${R.completionsAdded.length}${R.completionsRemoved.length ? ` −${R.completionsRemoved.length}` : ''}${R.completionsAdded.length || R.completionsRemoved.length ? `, completion ${R.storyPct.toFixed(2)}%.${esc(menu)}` : '.'} Story steps in progress ${R.active[0]} → ${R.active[1]}, finished ${R.finished[0]} → ${R.finished[1]}. ${R.pushes.length} world events (timers, calls, texts, places) moved on the way.</p>`
-      + (P.chapterStart ? `<div class="warn">${CHAPTER_NOTE}</div>` : '') + `<div class="warn">${SKIP_LIMITS}</div>`);
+      + (R.rewind ? `<div class="warn">${REWIND_NOTE}</div>` : '') + (P.chapterStart ? `<div class="warn">${CHAPTER_NOTE}</div>` : '') + `<div class="warn">${SKIP_LIMITS}</div>`);
   if (R.aheadRecords.length) {   // D3: records added by hand ahead of the story; removing the ones still ahead is the default
     const lab = el('label', 'note'), cb = el('input'); cb.type = 'checkbox'; cb.checked = DROP; cb.id = 'dropahead';
     cb.onchange = () => { DROP = cb.checked; previewSkip(P.label, P.run, P.chapterStart); };
@@ -1048,6 +1054,7 @@ function renderFlow(pane, p) {
     const det = el('details', 'colset'); det.open = c.n === where.ch;
     const sum = el('summary', '', `<b>${esc(c.title)}</b><span class="grow"></span><span class="meter"><i style="width:${Math.round(100 * nd / Math.max(1, st.length))}%"></i></span><span class="muted cnt">${nd} of ${st.length}</span>`);
     if (c.n > 1 && c.n > where.ch) sum.append(button('Skip to the start', 's', () => previewSkip(`Skip to the start of ${c.title}`, (G, t, o) => StorySkip.skip(G, t, 'chapter ' + c.n, o), true)));
+    else if (c.n > 1 && c.n <= where.ch && nd > 0) sum.append(button('Go back to the start', 's ghost', () => previewSkip(`Go back to the start of ${c.title}`, (G, t, o) => StorySkip.rewind(G, t, 'chapter ' + c.n, o), true)));
     det.append(sum);
     const t = el('table', 'grid missions');
     shown.forEach((r, i) => {
@@ -1057,7 +1064,8 @@ function renderFlow(pane, p) {
         + (EXPERT ? ` <span class="muted">${esc(r.parts.map(x => x.node + (x.id ? ' ' + x.id : '')).join(', '))}</span>` + (r.ahead ? '<span class="tag" title="Its completion record is in the save, but the story has not reached it (added by hand)">record only</span>' : '') : '')
         + (d ? `<div class="desc">${esc(d)}</div>` : '') + (waits.length ? `<div class="desc">after ${esc(waits.length > 3 ? waits.slice(0, 2).join(', ') + ` and ${waits.length - 2} more` : waits.join(', '))}</div>` : '') + '</td><td class="st"></td>');
       const cell = tr.lastChild;
-      if (r.state === 'done') { cell.textContent = 'done'; cell.className = 'st ok'; }
+      if (r.state === 'done') { cell.textContent = 'done '; cell.className = 'st ok';
+        if ((r.step !== null || m.kind === 'storymission') && G.start) { const b = button('Go back to here', 's ghost', () => previewSkip(`Go back in the story to ${mTitle(m)}`, (G, t, o) => StorySkip.rewind(G, t, m.node, o))); b.dataset.node = m.node; b.dataset.back = '1'; cell.append(b); } }
       else if (r.state === 'cut off') { cell.textContent = 'cut off'; cell.className = 'st muted'; cell.title = 'Its part of the story ended without it: it can no longer happen in this save.'; }
       else if (r.state === 'on offer') {
         cell.append('on offer ');
