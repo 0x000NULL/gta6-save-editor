@@ -17,7 +17,17 @@ larp (https://git.larpcity.xyz/larpcity/larp) keeps the same containers in `Larp
 `saves` folder is opened, and the download is unzipped into the folder that holds `saves`, with the game
 closed. A folder opened above `saves` is cut down to `saves/...` so the zip always lands there. Checked
 2026-12-07 on a copy of saves larp wrote (round trip byte for byte, the game's own load checks pass on the
-rebuilt story save, unzip and re-read); an edited save was not yet loaded in the game under larp.
+rebuilt story save, unzip and re-read), and an edited save loaded in the game under larp the same day (a chapter 5
+start made by `test/mkskip.js` from the Lab Fees save; the game then autosaved "Starting From Zero").
+In Chrome and Edge, "Open saves folder to write back" opens the folder through the File System Access API, and the
+edited files are then written over the opened ones and read back (no unzipping; VIctory or larp alike).
+
+Before anything is written the page lists what changes, in the words the tabs showed ("Money: House stash: 20000 →
+5000"), each line with an undo, and the first download also downloads the save exactly as it was opened
+(`… ORIGINAL backup ….zip`; "Back up original" in the bar does it any time). A save that does not hold what every
+save of build 1.0.2.1 holds (`gamebuild.py` `SAVE`: header and document versions, `MasterVersion.saveVersion`, the
+82 blocks of the schema) gets a warning naming the difference, and its download needs a tick. Quick changes above
+each tab: max money (the game's caps), all collectibles (every one the save lists), each through the tabs' setters.
 The story save's 82 blocks are all named, and every field is typed from the game's own
 save schema (its parser reflection data), so lists can grow and shrink and new entries
 carry the fields the game writes. Tabs group the blocks: characters, stats, inventory,
@@ -47,11 +57,20 @@ the game files when needed: the full story000.rpf (25 GB), `rpf-packs`, `rpf-cor
 clone. The scripts in `research/pso` and `test/` default to SP or take it as an argument or as the environment
 variable `SP`.
 
+    python gamebuild.py     # checks the exe is the build gamebuild.py describes (every address the tools use is there)
     python mksnap.py        # runs the signer natively + in the Python interpreter -> wbsnap.json (~5 min)
     python jsgen.py         # wbsnap.json -> wbsign.js (the signer compiled to JS)
     node wbtest.js          # wbsign.js against the native signer's 40 vectors
+    python mkaes.py         # aesdata.json from the exe's AES tables + ctx-story.bin
     python -I research/pso/storyflow_build.py H:/GTA6/research-scratch storyflow.json   # the story skip's data
+    node research/pso/mkstart.js <larp's (Autosave) Prologue v1 dir>   # adds the new game's start state (going back)
     python -I mkeditor.py build/editor.html   # embeds storyskip.js and storyflow.json too (page ~2.9 MB)
+
+    node test/all.js        # builds the page and runs every test below plus the game's load checks on every output;
+                            # one ok / FAIL / skipped line each, exit 1 on a FAIL. Run it before every deploy
+                            # (--quick leaves out wbtest, ~2.5 min)
+
+A new game build: `UPDATING.md` (what to redo, in order, and what each step needs).
 
 Tests, with two saves dirs that hold what they need (the Lab Fees test saves, and the real saves as they were
 before the end-of-story tests):
@@ -75,6 +94,8 @@ Story skip (`storyskip.js`, data `storyflow.json`):
     node test/skiptest.js             # engine vs the game's own saves of 2026-12-02 + candidate 'play'
     node test/mkskip.js --selftest    # checks catch tampering; a no-op skip changes nothing
     node test/flowdiff.js --selftest  # the four real passes (Gone Fishing .. Lab Fees) show what save.md documents
+    node test/rewindtest.js           # going back from chapter 3, mid chapter 5 and end saves = the forward skip from
+                                      # the new game's Prologue autosave; leaves test/out-story-rewind-{0,1}
     node test/flowdiff.js <dir A> <dir B>   # field-by-field diff of two story saves (folders holding 0 and 1)
     node test/mkskip.js <save dir> <target> H:/GTA6/save-backups/skip-candidates/<name>
         [--slot SARC00NN] [--label TEXT] [--ending A|B] [--pass] [--no-epilogue] [--drop-ahead]
@@ -161,7 +182,8 @@ into one row) by chapter in flow order, each with its state in the open save: do
 and the story reached it, or for missions without one, the flow ran past it), on offer (in progress), cut off (its
 content ended without a result), not yet (with the chain steps it waits for). It shows where the story is (the
 FlowChapterN holder in progress) and offers "Start of chapter 2..5", "End of story" (with the Protective Custody
-outcome), "Skip story to here" on every row not yet reached, and "Complete" on offered missions. Every action runs
+outcome), "Skip story to here" on every row not yet reached, "Complete" on offered missions, and "Go back to here" on
+story missions done (and "Go back to the start" on chapters reached). Every action runs
 `storyskip.js` in the page and shows a preview first (missions passed, counts, completion %, what is on offer
 afterwards, what a skip does not give); Apply replaces only the blocks the engine changed and sets the header as the
 game's autosave would (label `(Autosave) <last mission>`, +0x158 %, the load-menu word +0x154), and Undo puts them
@@ -234,6 +256,17 @@ game's rule), so its backfill and last-mission stat are missing; with the drop (
 there and the pass writes them. Side jobs the way to the end never starts keep their hand-added records, and they can
 bring the story % to 100 before the end (the preview says so). Many side jobs off the chain cannot be reached. Which
 ending each Protective Custody outcome gives is not known.
+
+Going back (`StorySkip.rewind`): `unwind` puts what the story graph and the pass hook own in the six blocks back to
+the game's first autosave of a new game (storyflow.json `start`, made by `research/pso/mkstart.js` from larp's own
+"(Autosave) Prologue" of 2026-12-07): the in-progress and finished lists, the graph's content GUIDs, the tokens and
+flags the graph writes or tests, the completion records of the mission table and the pass hook's extras, the missions'
+Discovery entries and order, stats 702d5a0c and 88b7a27f. Then the forward skip runs to the target. Everything else
+stays: map discoveries, collectables, script tokens and flags the graph never reads, what the later missions handed
+out. `test/rewindtest.js`: from three saves the game wrote (chapter 3, mid chapter 5, the end) to chapter 2, chapter 3
+and Lab Fees, the result equals the forward skip from the Prologue in every owned part, only the six story blocks
+change, and the rebuilt save passes the game's load checks. Not yet loaded in the game. A target the replay from a
+new game cannot reach (a branch decided by play, such as Dubious Provenance in the real saves) is refused.
 
 ## Schema and names (schema/, names/)
 
