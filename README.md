@@ -12,7 +12,7 @@ The save format is written up in the site's
 
 It opens VIctory's F1 EXPORT SAVE zip (or a `saves` folder), edits any field of the
 story, player and settings containers, and downloads a zip that F1 IMPORT SAVE takes.
-larp (https://github.com/larpcity/larp) keeps the same containers in `Larp\data\7952987A\saves`
+larp (https://git.larpcity.xyz/larpcity/larp) keeps the same containers in `Larp\data\7952987A\saves`
 (`LARP_DATA_DIR`; `%LOCALAPPDATA%\larp\data` when unset) and has no export or import menu: there the
 `saves` folder is opened, and the download is unzipped into the folder that holds `saves`, with the game
 closed. A folder opened above `saves` is cut down to `saves/...` so the zip always lands there. Checked
