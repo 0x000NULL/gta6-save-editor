@@ -31,6 +31,7 @@ for (const [tag, dir] of [['LF', LF], ['REAL', REAL]]) {
   node(`e2e ${tag}: the page in headless Chrome`, [dir], 'test/e2e.js', 'build/editor.html', dir);
   py(`gamecheck ${tag}: e2e edited save`, [dir], 'gamecheck.py', 'test/out-story-0', 'test/out-story-1');
   py(`gamecheck ${tag}: e2e story skip`, [dir], 'gamecheck.py', 'test/out-story-skip-0', 'test/out-story-skip-1');
+  py(`gamecheck ${tag}: e2e quick changes`, [dir], 'gamecheck.py', 'test/out-story-recipe-0', 'test/out-story-recipe-1');
 }
 node('skiptest: engine vs the game\'s own saves', [SP, 'H:/GTA6/save-backups/tests-20261202'], 'test/skiptest.js');
 node('rewindtest: going back = the forward skip from a new game', ['H:/GTA6/save-backups/larp-saves-20261207-before-ch5', 'H:/GTA6/save-backups/tests-20261202'], 'test/rewindtest.js');

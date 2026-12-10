@@ -93,6 +93,7 @@ table.missions tr.cut td{color:var(--muted)}
 .actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 0}
 .panel.skip{border:2px solid var(--accent);margin:14px 0 4px}
 .warn{background:var(--soft);border-radius:10px;padding:2px 14px;font-size:13px;max-width:85ch}
+#pane>.quick{margin:10px 0 4px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 #buildwarn{margin:10px 0;border-left:4px solid var(--bad)}#review ul{padding-left:20px}#review li{margin:3px 0}#review li button{margin-left:8px}#review .from{text-decoration:line-through;opacity:.7}
 td.ok{font-weight:600}
 table.missions td.num{width:3ch;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
@@ -660,11 +661,30 @@ function renderTabs() {
   if (TAB >= all.length) TAB = 0;
   all.forEach((t, i) => { if (i === G) tabs.append(el('span', 'sep')); const b = el('button', i === TAB ? 'sel' : '', esc(t)); b.type = 'button'; b.onclick = () => { TAB = i; renderTabs(); }; tabs.append(b); });
   const pane = $('pane'); pane.innerHTML = '';
+  if (STORY && TAB < G) pane.append(quickBox());
   if (TAB > G + 1) { const r = extra[TAB - G - 2]; return r.words ? renderWords(pane, r) : renderSettings(pane, r); }
   if (!STORY) { pane.innerHTML = '<p class="muted">No story save in what was loaded.</p>'; return; }
   if (TAB < G) renderGroup(pane, groups[TAB]);
   else if (TAB === G) renderAll(pane);
   else renderSearch(pane);
+}
+// Quick changes: whole edits in one click, each through the setters the tabs use (so the list before download names them and
+// each undoes there). The caps are the game's (CAPS); a recipe whose data this build of the page lacks is not offered.
+const CAPS = { wallet: 20000, bank: 20000 };
+const RECIPES = [
+  { id: 'money', label: 'Max money', about: () => `$${CAPS.wallet.toLocaleString()} in the wallet and $${CAPS.bank.toLocaleString()} in the house stash, the most the game keeps`,
+    run: () => { const c = cashEntries(); if (!c.length) throw new Error('this save has no cash items yet: the story hands them out in the prologue');
+      for (const e of c) if (CAPS[e.label] !== undefined) setCash(e, String(CAPS[e.label])); return `cash set to the game's limits`; } },
+  { id: 'collect', label: 'All collectibles', about: () => 'every collectible of every set marked found',
+    run: () => { const cs = collectibleSets(); if (!cs) throw new Error('this save has no collectibles block'); let n = 0;
+      for (const items of cs.sets.values()) for (const x of items) if (cs.doc.literal(x.flag) === '0') { cs.doc.set(x.flag, '1'); n++; }
+      return n ? `${n} collectible${n === 1 ? '' : 's'} marked found` : 'every collectible was found already'; } },
+];
+function quickBox() {
+  const q = el('div', 'quick'); q.append(el('span', 'muted', 'Quick changes: '));
+  for (const r of RECIPES) { const b = button(r.label, 's', () => { try { const msg = r.run(); renderTabs(); refreshDirty(); status(`${r.label}: ${msg}. Download the edited save to keep it.`, 'ok'); } catch (e) { status(`${r.label}: ${e.message}`, 'bad'); } });
+    b.title = r.about(); b.dataset.recipe = r.id; q.append(b, ' '); }
+  return q;
 }
 function setExpert(on) { EXPERT = on; TAB = 0; try { localStorage.setItem('gta6edit.expert', on ? '1' : '0'); } catch { } renderTabs(); refreshDirty(); }
 function renderSettings(pane, r) {
@@ -997,7 +1017,7 @@ const CHAPTER_NOTE = '<p><b>The chapter\'s first mission can start by itself</b>
 function skipBox(G, P) {
   const b = el('div', 'panel skip'); b.id = 'skipbox';
   const cancel = button('Cancel', '', () => { PREVIEW = null; renderTabs(); });
-  if (P.err) { b.innerHTML = `<h3>${esc(P.label)}</h3><p class="bad">This cannot be done from this save: ${esc(EXPERT ? P.err : P.err.replace(/ ?\(?\b[0-9a-f]{8}\b\)?/gi, ''))}.</p><p class="note">Nothing was changed. Some missions belong to a branch this save did not take, or wait for something the story skip cannot decide (a choice, or game state outside the story flow).</p>`; b.append(cancel); return b; }
+  if (P.err) { b.innerHTML = `<h3>${esc(P.label)}</h3><p class="bad">This cannot be done from this save: ${esc(EXPERT ? P.err : P.err.replace(/ ?\(?\b[0-9a-f]{8}\b\)?/gi, ''))}.</p><p class="note">Nothing was changed. ${/^Go back/.test(P.label) ? 'Going back replays the story from a new game, and it reaches this mission only by a way the replay cannot take (a branch decided by play). Go back to the mission before it, or to the start of its chapter.' : 'Some missions belong to a branch this save did not take, or wait for something the story skip cannot decide (a choice, or game state outside the story flow).'}</p>`; b.append(cancel); return b; }
   const R = P.r.report, name = h => { const m = G.byNode.get(parseInt(h, 16)); return (m ? mTitle(m) : 'a story step') + (EXPERT ? ` (${h}:${R.passes.find(q => q.node === h).code})` : ''); };
   const offer = P.rows.filter(r => r.state === 'on offer'), named = offer.filter(r => !untitled(r.m)).map(r => mTitle(r.m));
   const n = R.passes.length, changed = Object.keys(P.r.texts).length, recName = c => mTitle(G.missions.find(m => m.name === c) || { title: c, kind: '' }) + (EXPERT ? ` (${c})` : '');
@@ -1065,7 +1085,7 @@ function renderFlow(pane, p) {
         + (d ? `<div class="desc">${esc(d)}</div>` : '') + (waits.length ? `<div class="desc">after ${esc(waits.length > 3 ? waits.slice(0, 2).join(', ') + ` and ${waits.length - 2} more` : waits.join(', '))}</div>` : '') + '</td><td class="st"></td>');
       const cell = tr.lastChild;
       if (r.state === 'done') { cell.textContent = 'done '; cell.className = 'st ok';
-        if ((r.step !== null || m.kind === 'storymission') && G.start) { const b = button('Go back to here', 's ghost', () => previewSkip(`Go back in the story to ${mTitle(m)}`, (G, t, o) => StorySkip.rewind(G, t, m.node, o))); b.dataset.node = m.node; b.dataset.back = '1'; cell.append(b); } }
+        if ((r.step !== null || m.kind === 'storymission') && G.start && !G.start.completions.some(([c]) => c === G.byNode.get(parseInt(m.node, 16)).name)) { const b = button('Go back to here', 's ghost', () => previewSkip(`Go back in the story to ${mTitle(m)}`, (G, t, o) => StorySkip.rewind(G, t, m.node, o))); b.dataset.node = m.node; b.dataset.back = '1'; cell.append(b); } }
       else if (r.state === 'cut off') { cell.textContent = 'cut off'; cell.className = 'st muted'; cell.title = 'Its part of the story ended without it: it can no longer happen in this save.'; }
       else if (r.state === 'on offer') {
         cell.append('on offer ');
@@ -1285,12 +1305,10 @@ function renderCompleted(p, recordOnly) {   // recordOnly: the expert tool besid
 }
 // Collectibles_2 keeps two lists (unique collectibles, and the rest), each as parallel arrays keys / ids / stateFlags;
 // stateFlags 1 = found (tested in game). The game's definitions put each key in a named set.
-function renderCollectables(pane) {
-  const k = blockIndex('Collectibles_2'); if (k < 0) return;
-  const doc = STORY.docs[k], root = blockRoot(doc, k).node;
-  const p = el('div', 'panel'); pane.append(p);
-  p.innerHTML = '<h3>Collectibles</h3><p class="note">Every collectible in the world, grouped by the set the game puts it in. Tick one to mark it found (the game kept found flags set this way and counted them, tested in game). Set names are the game\'s own; a few marked (inferred) are labelled from the game text beside them, and sets with no name show as unnamed. The game has no name for individual items, so each is its set name and number.</p>';
-  const sets = new Map();
+// Every collectible of the save by set: {doc, sets: Map(set id -> [{key, num, flag node, unique}])}, or null without the block.
+function collectibleSets() {
+  const k = blockIndex('Collectibles_2'); if (k < 0) return null;
+  const doc = STORY.docs[k], root = blockRoot(doc, k).node, sets = new Map();
   for (const [lab, sect] of [['unique', '$0xbc515b02'], ['other', '$0xa474d047']]) {
     const s = get(root, sect); if (!s) continue;
     const arr = key => { const n = get(s, '$0x' + hx(joaat(key))); return n && (get(n, '$data') || n); };
@@ -1301,6 +1319,13 @@ function renderCollectables(pane) {
       sets.get(sid).push({ key, num: it ? it[1] : 0, flag: flags.items[i], unique: lab === 'unique' });
     });
   }
+  return { doc, sets };
+}
+function renderCollectables(pane) {
+  const cs = collectibleSets(); if (!cs) return;
+  const { doc, sets } = cs;
+  const p = el('div', 'panel'); pane.append(p);
+  p.innerHTML = '<h3>Collectibles</h3><p class="note">Every collectible in the world, grouped by the set the game puts it in. Tick one to mark it found (the game kept found flags set this way and counted them, tested in game). Set names are the game\'s own; a few marked (inferred) are labelled from the game text beside them, and sets with no name show as unnamed. The game has no name for individual items, so each is its set name and number.</p>';
   const unnamed = [...sets.keys()].filter(s => s !== 'none' && !COLLECTIBLES.sets[s]).sort();
   const name = sid => sid === 'none' ? 'Not in the game\'s set list' : (COLLECTIBLES.sets[sid] || (EXPERT ? `Unnamed set #${sid}` : `Unnamed set ${unnamed.indexOf(sid) + 1}`));
   const order = [...sets.keys()].sort((a, b) => (!COLLECTIBLES.sets[a]) - (!COLLECTIBLES.sets[b]) || name(a).localeCompare(name(b), undefined, { numeric: true }));

@@ -96,7 +96,8 @@ for (const d of fs.readdirSync(root)) for (const v of fs.readdirSync(path.join(r
       ok(cp[0] === 'done' && cp[1] > 0 && cp[2] === 0 && (!cp[4] || cp[5]) && cp[6], 'Complete on the first named mission on offer marks it done (a new record sets the load-menu word); Undo restores the loaded blocks and the header fields: ' + cp);
       // Go back: the last story step done goes back on offer, the preview says what going back keeps; Undo restores
       const gb = await b.evaluate(`(() => { ${LOAD} ${MTAB}
-        const bs = [...document.querySelectorAll('#pane button[data-back]')], btn = bs[bs.length - 1], name = btn.closest('tr').children[1].firstChild.textContent; btn.click();
+        const bs = [...document.querySelectorAll('#pane button[data-back]')]; let btn, name;   // the last one a replay from a new game reaches
+        for (btn of bs.slice().reverse()) { name = btn.closest('tr').children[1].firstChild.textContent; btn.click(); if (PREVIEW.r) break; }
         const txt = $('skipbox').innerText, back = PREVIEW.r.report.rewind;
         [...$('skipbox').querySelectorAll('button')].find(x => x.textContent === 'Apply').click();
         const st = (${ROWS}.find(r => r[0] === name) || [])[1], n = STORY.docs.filter(d => d.dirty).length;
@@ -280,6 +281,16 @@ for (const d of fs.readdirSync(root)) for (const v of fs.readdirSync(path.join(r
       let refused = false; try { await writeOutputs(hs, new Map([['saves/a/0', new Uint8Array([3])], ['saves/b/0', new Uint8Array([4])]])); } catch (e) { refused = /not in the opened folder/.test(e.message); }
       return [r.map(x => x[1]).join(), [...store.get('saves/a/0')].join(), refused]; })()`);
     ok(wb[0] === 'true,false' && wb[1] === '9,9' && wb[2], 'write back: written and read back, a bad read-back reported, a missing path writes nothing: ' + JSON.stringify(wb));
+    // quick changes on a freshly loaded save: each recipe's button, then the rebuilt save for gamecheck (test/out-story-recipe-*)
+    const rc = await b.evaluate(`(async () => { load(new Map(Object.entries(__F).map(([k, v]) => [k, Uint8Array.from(atob(v), c => c.charCodeAt(0))]))); TAB = 0; renderTabs();
+      const ids = [...document.querySelectorAll('#pane .quick button')].map(x => x.dataset.recipe), msgs = {};
+      for (const id of ids) { document.querySelector('#pane .quick button[data-recipe=' + id + ']').click(); msgs[id] = $('status').textContent; }
+      const cash = cashEntries().map(e => e.label + '=' + e.doc.literal(e.n)), cs = collectibleSets(), left = [...cs.sets.values()].flat().filter(x => cs.doc.literal(x.flag) === '0').length;
+      const { out } = await buildOutputs(), r = {}; for (const f of ['0', '1']) { let s = ''; for (const x of out.get(STORY.dir + '/' + f)) s += String.fromCharCode(x); r[f] = btoa(s); }
+      return { ids, msgs, cash, left, r }; })()`);
+    ok(rc.ids.includes('money') && rc.ids.includes('collect') && rc.left === 0 && rc.cash.every(x => /=20000$/.test(x)) && Object.values(rc.msgs).every(m => !/: (this save|Could)/.test(m) || /no cash/.test(m)),
+      'quick changes: max money and all collectibles applied (' + rc.cash.join(', ') + '; ' + Object.values(rc.msgs).join(' | ') + ')');
+    for (const f of ['0', '1']) fs.writeFileSync(path.join(__dirname, 'out-story-recipe-' + f), Buffer.from(rc.r[f], 'base64'));
     const errs = b.events.filter(e => e.method === 'Runtime.exceptionThrown' || (e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error'));
     ok(errs.length === 0, 'no page errors ' + errs.map(e => JSON.stringify(e.params).slice(0, 300)).join('\n'));
   } catch (e) { console.log('FAIL', e.message); fail++; } finally { b.close(); }
