@@ -240,6 +240,37 @@ for (const d of fs.readdirSync(root)) for (const v of fs.readdirSync(path.join(r
     ok(Object.entries(want).every(([k, t]) => c.jsav.entries[k].text === t), 'rebuilt story decodes to the edited blocks');
     fs.writeFileSync(path.join(__dirname, 'out-story-0'), b0); fs.writeFileSync(path.join(__dirname, 'out-story-1'), b1);
     for (const [k, t] of Object.entries(want)) console.log('     block', k, t.length, 'chars');
+    // build check: these saves are build 1.0.2.1's; a changed document version is named, and the review then needs a tick
+    const bc = await b.evaluate(`(() => { const quiet = BUILDWARN.length === 0 && $('buildwarn').hidden; STORY.c.jsav.ver++; const w = checkBuild(); STORY.c.jsav.ver--;
+      BUILDWARN = ['test']; renderReview(); const locked = [...$('review').querySelectorAll('button.primary')].every(x => x.disabled); BUILDWARN = []; $('review').hidden = true;
+      return [quiet, w.join(';'), locked]; })()`);
+    ok(bc[0] && /document version 4/.test(bc[1]) && bc[2], 'build check: quiet on these saves, names a changed version, locks the download: ' + bc[1]);
+    // what will change: every dirty block is listed; two leaf edits in one block undo one at a time
+    const rv = await b.evaluate(`(() => {
+      const g = changeGroups(), text = g.flatMap(x => x.lines.map(l => l.text)).join('|'), dirty = STORY.docs.filter(d => d.dirty).length;
+      const k = STORY.docs.findIndex(d => !d.dirty && (d.orig.match(/:-?\\d+[,}]/g) || []).length >= 2), d = STORY.docs[k], leaves = [];
+      const walk = n => { if (n.t === 'o') n.vals.forEach(walk); else if (n.t === 'a') n.items.forEach(walk); else if (/^-?\\d+$/.test(d.original(n))) leaves.push(n); };
+      walk(d.root); d.set(leaves[0], '7'); d.set(leaves[1], '8');
+      const mine = changeGroups().find(x => x.who === 'Story save').lines.filter(l => l.text.includes('→ 7') || l.text.includes('→ 8') || (l.sub || []).some(s => /→ [78]$/.test(s.text)));
+      const flat = mine.flatMap(l => l.sub || [l]), u = flat.find(l => /→ 7$/.test(l.text));
+      u.undo(); const left = [d.edits.size, d.result().includes(':8') || /:\\s*8\\b/.test(d.result())]; d.reset();
+      renderReview(); const shown = !$('review').hidden && $('review').querySelectorAll('li').length; $('review').hidden = true;
+      return [g.length, dirty, text.length, flat.length, left, shown]; })()`);
+    ok(rv[0] >= 1 && rv[2] > 0 && rv[3] === 2 && rv[4][0] === 1 && rv[4][1] && rv[5] > 0, 'review lists the changes, and one leaf undo keeps the other: ' + JSON.stringify(rv));
+    // backup: a folder load is zipped from FILES, which edits never touch
+    ok(await b.evaluate(`(async () => { const z = await SaveCore.readZip(new Uint8Array(await SaveCore.writeZip(FILES).arrayBuffer()));
+      return z.size === FILES.size && [...FILES].every(([p, v]) => z.has(p) && z.get(p).length === v.length && z.get(p).every((x, i) => x === v[i]) && __F[p] !== undefined); })()`),
+      'backup zip holds the files exactly as opened');
+    // write back: files go over the same paths, are read back; a missing path writes nothing; a bad read-back is reported
+    const wb = await b.evaluate(`(async () => {
+      const store = new Map([['saves/a/0', new Uint8Array([1])], ['saves/a/1', new Uint8Array([2])]]);
+      const fake = (p, spoil) => ({ createWritable: async () => ({ write: async x => { store.set(p, spoil ? x.map(v => v ^ 1) : x.slice()); }, close: async () => {} }),
+        getFile: async () => new Blob([store.get(p)]) });
+      const hs = new Map([['saves/a/0', fake('saves/a/0')], ['saves/a/1', fake('saves/a/1', true)]]);
+      const r = await writeOutputs(hs, new Map([['saves/a/0', new Uint8Array([9, 9])], ['saves/a/1', new Uint8Array([5])]]));
+      let refused = false; try { await writeOutputs(hs, new Map([['saves/a/0', new Uint8Array([3])], ['saves/b/0', new Uint8Array([4])]])); } catch (e) { refused = /not in the opened folder/.test(e.message); }
+      return [r.map(x => x[1]).join(), [...store.get('saves/a/0')].join(), refused]; })()`);
+    ok(wb[0] === 'true,false' && wb[1] === '9,9' && wb[2], 'write back: written and read back, a bad read-back reported, a missing path writes nothing: ' + JSON.stringify(wb));
     const errs = b.events.filter(e => e.method === 'Runtime.exceptionThrown' || (e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error'));
     ok(errs.length === 0, 'no page errors ' + errs.map(e => JSON.stringify(e.params).slice(0, 300)).join('\n'));
   } catch (e) { console.log('FAIL', e.message); fail++; } finally { b.close(); }

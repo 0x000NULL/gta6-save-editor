@@ -2,6 +2,8 @@
 #   mkeditor.py <out.html>
 import sys, os, json
 H = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, H)
+import gamebuild
 rd = lambda n: open(os.path.join(H, n), encoding='utf-8').read()
 js = lambda o: json.dumps(o, separators=(',', ':'), sort_keys=True)
 core = rd('savecore.tmpl.js').replace('__AESDATA__', rd('aesdata.json'))
@@ -21,7 +23,7 @@ for line in rd('missionorder.txt').splitlines():
     elif line.strip() and not line.startswith('#'): order[-1][2].append([hexof[m] for m in line.split()])
 page = rd('editor.tmpl.html')
 for k, v in (('/*WBSIGN*/', rd('wbsign.js')), ('/*SAVECORE*/', core), ('/*NAMES*/', js(certain)), ('/*GUESS*/', js(guess)),
-             ('/*SCHEMA*/', js(schema)), ('/*NOTES*/', js(notes)),
+             ('/*SCHEMA*/', js(schema)), ('/*NOTES*/', js(notes)), ('/*BUILD*/', js({'id': gamebuild.BUILD, **gamebuild.SAVE})),
              ('/*MISSIONS*/', js(rd('missions.txt').split())), ('/*VEHPARTS*/', rd('vehparts.json')), ('/*MISSIONTEXT*/', rd('missiontext.json')), ('/*MISSIONORDER*/', json.dumps(order)), ('/*ITEMS*/', rd('itemnames.json')), ('/*COLLECTIBLES*/', rd('collectibles.json')),
              ('/*STORYSKIP*/', rd('storyskip.js')), ('/*STORYFLOW*/', rd('storyflow.json'))):   # the story skip and its data (research/pso/storyflow_build.py)
     assert page.count(k) == 1, k

@@ -31,6 +31,12 @@ ASAV_OBJ_INIT = 0x1a5e1c0        # (obj)
 AES_IN = 0x60c5be0
 AES_T0 = 0x60c6be0
 
+# what every story save of this build holds (seen in all 110 saves on hand, 2026-12-10): the page warns when a save
+# differs, as it was then written by another build. The block list is the schema's (editor-schema.json "b").
+SAVE = {'asav': 2,            # ASAV header +0x04
+        'jsav': 3,            # JSAV +0x04
+        'saveVersion': 15}    # MasterVersion (029bbf82) saveVersion (2e4a1cda)
+
 
 def check(exe=EXE):
     h = hashlib.sha256()
