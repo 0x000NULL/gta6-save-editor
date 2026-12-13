@@ -37,7 +37,8 @@ Paths: REPO = this folder, SP = `H:/GTA6/research-scratch` (see README "Building
    and the research in `H:/GTA6/research-scratch/wf2` (launch table, awards, unlock catalog, paint chain; see
    `research/pso/findings/wf2.md`) read the game's data files: redo them from the new archives.
 8. **Story flow (rpf + exe).** The flow decode (`research/pso`, record in `research/pso/FLOW.md`) and
-   `research/pso/storyflow_build.py SP storyflow.json` (it also reads SP/wf2 for selfStart and awards), then
+   `research/pso/storyflow_build.py SP storyflow.json` (it also reads SP/wf2 for selfStart and awards, and
+   SP/wf1/assets/other/87b4d574e51be485.json, the offer definitions decoded from story000.rpf, for 38 titles), then
    `node research/pso/mkstart.js <the new build's (Autosave) Prologue>` for going back. If the story data did not
    change, `storyflow.json` carries over: `node test/skiptest.js`, `node test/rewindtest.js` and
    `node test/mkskip.js --selftest` tell.

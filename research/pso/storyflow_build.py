@@ -2,6 +2,7 @@
 #   python -I research/pso/storyflow_build.py <SP> <out storyflow.json>
 # Game-derived, never committed (README). Inputs: SP/a47.json (graph), SP/wf1/branch/props.json + guidinfo.json (node
 # properties, content name / kind), SP/wf1/structure/store2.json (component properties), SP/alltext.pkl (titles),
+# SP/wf1/assets/other/87b4d574e51be485.json (the offer definitions: titles the content name has no text for),
 # SP/wf1/ch2entry/completion_filter.json (T3985.v5 whitelist), research/pso/flowfacts.json (behaviours),
 # research/pso/fullchain.json (the 91-step chain Lab Fees -> end), research/pso/storydeps.json (what each mission needs),
 # missiontext.json / missionorder.txt (ids, titles, chapter names).
@@ -162,6 +163,14 @@ def main(sp, out):
         for m in missions: m['selfStart'] = bool(ss.get(m['node'], {}).get('selfStart')) and m['kind'] != 'flowtask'
     missions.sort(key=lambda m: (m['at'], m['nreq'], m['title'], m['node']))
     for i, m in enumerate(missions): m['order'] = i; del m['at']
+    # no text under the content name: the in-mission title from the offer definitions' States (87b4d574e51be485.zmt,
+    # findings/mission.md 1.2; it gives the known title for all 129 titled missions that have one). Set after the order,
+    # so order and the title lookups of variants that share a title stay as they were. 38 missions.
+    TK = json.load(open(os.path.join(sp, 'wf1', 'assets', 'other', '87b4d574e51be485.json'), encoding='utf-8'))['Tasks']
+    for m in missions:
+        if m['title'] != m['name']: continue
+        st = [md.TX.get(int(v['#580b6596']['#e445dda4'], 16)) for v in TK.get(m['name'], {}).get('States', {}).values()]
+        if st and st[0]: m['title'] = st[0]
     # chapter titles (walkthrough) and the first chain step of each chapter
     ct = [l[len('== story '):].strip() for l in open(os.path.join(REPO, 'missionorder.txt'), encoding='utf-8') if l.startswith('== story ')]
     chapters = []

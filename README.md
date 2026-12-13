@@ -118,7 +118,8 @@ Story skip (`storyskip.js`, data `storyflow.json`):
         # target: content node hex, mission id, 'chapter N' or 'end'; writes only under skip-candidates
 
 `storyflow_build.py` reads from SP `a47.json`, `wf1/branch/props.json` and `guidinfo.json`,
-`wf1/structure/store2.json`, `wf1/ch2entry/completion_filter.json`, `alltext.pkl`, `eg/fullchain/chain_ch2_end.json`;
+`wf1/structure/store2.json`, `wf1/ch2entry/completion_filter.json`, `alltext.pkl`, `eg/fullchain/chain_ch2_end.json`,
+`wf1/assets/other/87b4d574e51be485.json` (the offer definitions: the titles of 38 missions whose name has no text);
 from the repo `research/pso/flowfacts.json`, `fullchain.json`, `storydeps.json`, `missiontext.json`,
 `missionorder.txt`.
 `test/skiptest.js` reads SP (`eg/editor/saves`, `lt/v94`, `eg/savetruth/listings.json`),
