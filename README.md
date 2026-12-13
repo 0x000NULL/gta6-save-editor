@@ -31,8 +31,8 @@ start made by `test/mkskip.js` from the Lab Fees save; the game then autosaved "
 In Chrome and Edge, "Open saves folder to write back" opens the folder through the File System Access API, and the
 edited files are then written over the opened ones and read back (no unzipping; VIctory or larp alike).
 
-Before anything is written the page lists what changes, in the words the tabs showed ("Money: House stash: 20000 →
-5000"), each line with an undo, and the first download also downloads the save exactly as it was opened
+Before anything is written the page lists what changes, in the words the tabs showed ("Money: Lucia's cash: 20000 →
+5000"), most lines with an undo, and the first download also downloads the save exactly as it was opened
 (`… ORIGINAL backup ….zip`; "Back up original" in the bar does it any time). A save that does not hold what every
 save of build 1.0.2.1 holds (`gamebuild.py` `SAVE`: header and document versions, `MasterVersion.saveVersion`, the
 82 blocks of the schema) gets a warning naming the difference, and its download needs a tick. Quick changes above
@@ -44,19 +44,19 @@ Presets below them, made from the save opened (no save is hosted): "Story comple
 Missions tab's End of story, then those two quick changes), and a select of "Right after the prologue" and "Start of
 chapter 2" to "5" with "+ max money". The story part is the Missions tab's own skip: the same preview (with what a skip
 does not give), Apply, and one Undo, which also takes back the quick changes the preset ran (every block they change
-joins the skip's undo); the list before download shows it as one "Story:" line. A part that cannot apply is named in the
-status line and the rest still applies: a save with no cash items yet gets no max money; a story past the target is
-refused, with "Apply max money only" (or "Apply max money and all collectibles only") offered. Forward only, as the
-Missions tab's chapter buttons: a chapter start the save is at or past is refused, and going back stays in the Missions
-tab. "Right after the prologue" is `StorySkip.skip`'s `'chapter 1'` (the Prologue and Gone Fishing passed; Unwanted
-Attention, Lab Fees, Gear Up and Just a Scratch on offer), for a save made during the prologue. A save from early in the
-prologue (larp's (Autosave) Prologue of 2026-12-07) has no cash items yet, and the skip does not hand them out, so max
-money is named as not applied there. Not checked in game: that skip, and a preset with max money or collectibles as one
-save (on its own: the skips to chapters 2 to 5 and to the end, and money; marking collectibles found was checked on
-five, notes.tsv e4fcc5fa, not on every one at once). From the game's own (Autosave) Prologue of 2026-11-30, `'chapter
-1'` leaves the completion records and finished steps of the game's own (Autosave) Gone Fishing of that playthrough; the
-steps in progress differ (`test/skiptest.js` (h)). No preset is the game's 100 % completion: 35 categories count toward
-it, and the page cannot write them all.
+joins the skip's undo); the list before download shows it as a "Story:" line whose undo takes back the last skip
+applied. A part that cannot apply is named in the status line and the rest still applies: a save with no cash items yet
+gets no max money; a story past the target is refused, with "Apply max money only" (or "Apply max money and all
+collectibles only") offered. Forward only, as the Missions tab's chapter buttons: a chapter start the save is at or past
+is refused, and going back stays in the Missions tab. "Right after the prologue" is `StorySkip.skip`'s `'chapter 1'`
+(the Prologue and Gone Fishing passed; Unwanted Attention, Lab Fees, Gear Up and Just a Scratch on offer), for a save
+made during the prologue. A save from early in the prologue (larp's (Autosave) Prologue of 2026-12-07) has no cash items
+yet, and the skip does not hand them out, so max money is named as not applied there. Not checked in game: that skip,
+and a preset with max money or collectibles as one save (on its own: the skips to chapters 2 to 5 and to the end, and
+money; marking collectibles found was checked on five, notes.tsv e4fcc5fa, not on every one at once). From the game's
+own (Autosave) Prologue of 2026-11-30, `'chapter 1'` leaves the completion records and finished steps of the game's own
+(Autosave) Gone Fishing of that playthrough; the steps in progress differ (`test/skiptest.js` (h)). No preset is the
+game's 100 % completion: 35 categories count toward it, and the page cannot write them all.
 The offline research behind these, the self-starting missions, the award cash, the endings and the paint names:
 `research/pso/findings/wf2.md`.
 The story save's 82 blocks are all named, and every field is typed from the game's own
