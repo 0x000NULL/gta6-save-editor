@@ -7,6 +7,12 @@ https://projects.ethanaldrich.net/gta6-save-editor/editor.html.
 MIT licensed (see [LICENSE](LICENSE)). Game-derived inputs (the `*.json` and `*.bin` files the build
 reads) are not committed.
 
+**Also for GTA VI**, by the same author:
+
+- [ViceHook](https://github.com/0x000NULL/vicehook): a script hook, .asi plugin loader and ViceMenu mod menu (trainer) for GTA VI story mode on Xbox Series under VIctory. [Project page](https://projects.ethanaldrich.net/vicehook/)
+- [vicerpf](https://github.com/0x000NULL/vicerpf): an OpenIV-style tool for GTA VI's RPF9 archives: list, extract, search, mount, convert and repack. [Project page](https://projects.ethanaldrich.net/vicerpf/)
+- Formats, decoded: [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html) (GTA VI's natives and script VM), [RPF9 archives](https://projects.ethanaldrich.net/vicerpf/FORMAT.txt.html), [save files](https://projects.ethanaldrich.net/gta6-save-editor/FORMAT.txt.html)
+
 The save format is written up in the site's
 [`FORMAT.txt`](https://projects.ethanaldrich.net/gta6-save-editor/FORMAT.txt)
 (source: `projects.ethanaldrich.net/site/gta6-save-editor/FORMAT.txt`).
