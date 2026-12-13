@@ -132,9 +132,10 @@ the steps in that repo's README ("GTA VI save editor"). Each deploy of this page
 standing approval does not cover it. Deployed 2026-11-30 (first), 2026-12-03 07:10 (Missions tab and story skip,
 the build of commit a019ede), 2026-12-03 09:21 (five help texts and one source comment corrected, no change in
 behaviour: seven lines; the build of commit da6c795), 2026-12-07 10:01 (larp, and the padding at the end of the
-story text) and 2026-12-10 (the list of changes, the backup, the build check, write back, going back, quick changes,
-self-starting missions, award cash, paint names). The live page is `build/editor.html` of commit fb08706: 2,946,481
-bytes, sha256 50666889…475beecc.
+story text), 2026-12-10 (the list of changes, the backup, the build check, write back, going back, quick changes,
+self-starting missions, award cash, paint names) and 2026-12-13 (38 more mission titles, from the offer definitions;
+the page differs from the one before in those 38 titles only). The live page is `build/editor.html` of commit
+ef804d8: 2,946,836 bytes, sha256 eac64b76…966bf23e.
 
 ## Inputs that are never committed
 
