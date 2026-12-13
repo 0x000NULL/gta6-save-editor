@@ -4,6 +4,9 @@ Builds `editor.html`, the in-browser save editor for the GTA VI saves larp and V
 (title build v1.0.2.1), published at
 https://projects.ethanaldrich.net/gta6-save-editor/editor.html.
 
+MIT licensed (see [LICENSE](LICENSE)). Game-derived inputs (the `*.json` and `*.bin` files the build
+reads) are not committed.
+
 The save format is written up in the site's
 [`FORMAT.txt`](https://projects.ethanaldrich.net/gta6-save-editor/FORMAT.txt)
 (source: `projects.ethanaldrich.net/site/gta6-save-editor/FORMAT.txt`).
