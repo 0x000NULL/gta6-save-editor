@@ -752,7 +752,7 @@ function preset(at, then) {
   if (at === 'end') return previewSkip(label, (G, t, o) => StorySkip.skip(G, t, 'end', o), false, null, then,
     `<p><b>This preset as a whole is not checked in game yet.</b> Checked in game on their own: a skip to the end of the story, and money set; marking collectibles found was checked on five of them, not on every one at once. ${esc(NOT_100)}</p>`);
   previewSkip(label, (G, t, o) => StorySkip.skip(G, t, 'chapter ' + c.n, o), true, at === 'prologue' ? null : chapterSelf(G, c), then,
-    at === 'prologue' ? `<p><b>Not checked in game yet.</b> A save skipped to right after the prologue${esc(both)} was not loaded in the game. From the game's own autosave during the prologue, the completion records and finished story steps it writes equal those of the game's own autosave after Gone Fishing in the same playthrough; the steps in progress differ.${then.includes('money') ? ' A save from early in the prologue has no cash yet, and the skip does not hand it out, so max money may not apply.' : ''}</p>`
+    at === 'prologue' ? `<p><b>Not checked in game yet.</b> A save skipped to right after the prologue${esc(both)} was not loaded in the game. From the game's own autosave during the prologue, the completion records and finished story steps it writes equal those of the game's own autosave after Gone Fishing in the same playthrough; the steps in progress differ.${then.includes('money') && !cashEntries().length ? ' This save has no cash items yet (as in a save from early in the prologue), and the skip does not hand them out, so max money cannot apply.' : ''}</p>`
       : then.length ? `<p><b>A chapter start${esc(both)} is not checked in game yet as one save.</b> Each part is, on its own: a skip to the start of chapters 2 to 5, money set.</p>` : '');
 }
 function setExpert(on) { EXPERT = on; TAB = 0; try { localStorage.setItem('gta6edit.expert', on ? '1' : '0'); } catch { } renderTabs(); refreshDirty(); }
@@ -1132,7 +1132,9 @@ function skipBox(G, P) {
     const past = button(`Skip past ${mTitle(P.self)} instead`, 's', () => previewSkip(`${P.label}, past ${mTitle(P.self)} (it starts by itself)`, (G, t, o) => StorySkip.skip(G, t, P.self.node, { ...o, passTarget: true }), false, null, P.then, P.tested));
     b.querySelector('.warn.self').append(past);
   }
-  if (R.cash > 0 && !R.rewind && P.then && P.then.includes('money'))   // max money sets both cash slots afterwards, so the award is not asked for
+  if (R.cash > 0 && !R.rewind && !cashEntries().length)   // no cash item to add the award to (a save from early in the prologue)
+    b.insertBefore(el('p', 'note', `The missions passed here pay $${R.cash.toLocaleString()} from the story's own awards, but this save has no cash items yet, so it cannot be added${P.then && P.then.includes('money') ? ', and max money cannot apply either' : ''}.`), b.querySelector('details') || null);
+  else if (R.cash > 0 && !R.rewind && P.then && P.then.includes('money'))   // max money sets both cash slots afterwards, so the award is not asked for
     b.insertBefore(el('p', 'note', `The missions passed here pay $${R.cash.toLocaleString()} from the story's own awards; max money then sets Jason's and Lucia's cash to $${CAPS.wallet.toLocaleString()} each, so it is not asked for.`), b.querySelector('details') || null);
   else if (R.cash > 0 && !R.rewind) {   // award cash on the way (storyflow.json awards): to whom, the game's data rarely says
     const cs = cashEntries(), room = e => (CAPS[e.label] ?? 0) - Number(e.doc.literal(e.n)), lab = el('label', 'note');
@@ -1439,7 +1441,7 @@ function renderCollectables(pane) {
   const cs = collectibleSets(); if (!cs) return;
   const { doc, sets } = cs;
   const p = el('div', 'panel'); pane.append(p);
-  p.innerHTML = '<h3>Collectibles</h3><p class="note">Every collectible in the world, grouped by the set the game puts it in. Tick one to mark it found (the game kept found flags set this way and counted them, tested in game). Set names are the game\'s own; a few marked (inferred) are labelled from the game text beside them, and sets with no name show as unnamed. The game has no name for individual items, so each is its set name and number.</p>';
+  p.innerHTML = '<h3>Collectibles</h3><p class="note">Every collectible in the world, grouped by the set the game puts it in. Tick one to mark it found (tested in game on five: the game kept all five found flags and its found count rose by three; two of the five are not in that count). Set names are the game\'s own; a few marked (inferred) are labelled from the game text beside them, and sets with no name show as unnamed. The game has no name for individual items, so each is its set name and number.</p>';
   const unnamed = [...sets.keys()].filter(s => s !== 'none' && !COLLECTIBLES.sets[s]).sort();
   const name = sid => sid === 'none' ? 'Not in the game\'s set list' : (COLLECTIBLES.sets[sid] || (EXPERT ? `Unnamed set #${sid}` : `Unnamed set ${unnamed.indexOf(sid) + 1}`));
   const order = [...sets.keys()].sort((a, b) => (!COLLECTIBLES.sets[a]) - (!COLLECTIBLES.sets[b]) || name(a).localeCompare(name(b), undefined, { numeric: true }));

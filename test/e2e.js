@@ -378,11 +378,13 @@ const files = filesOf(root);
         const leaves = ${WHERE}, where = leaves.find(x => x.startsWith('Where')), offer = leaves.find(x => x.startsWith('On offer')), label = STORY.c.newLabel;
         const cash = cashEntries().map(e => e.doc.literal(e.n)), r = await ${OUT};
         [...document.querySelectorAll('#pane button')].find(x => x.textContent.startsWith('Undo')).click(); PRESET = { at: '2', money: false };
-        return { txt, passes, msg, same, where, offer, label, cash, r, dirty: STORY.docs.filter(d => d.dirty).length, back: ${HDR} === h0 }; })()`);
+        return { txt, hadCash, passes, msg, same, where, offer, label, cash, r, dirty: STORY.docs.filter(d => d.dirty).length, back: ${HDR} === h0 }; })()`);
       if (pp.refused) ok(false, 'preset right after the prologue: refused on the prologue save: ' + pp.refused);
       else {
         ok(/Not checked in game yet/.test(pp.txt) && /Gone Fishing/.test(pp.passes) && pp.same && pp.label === '(Autosave) Gone Fishing' && /Chapter 1/.test(pp.where) && /Unwanted Attention/.test(pp.offer),
           `preset right after the prologue: passes ${pp.passes}; equals storyskip's own 'chapter 1'; ${pp.where} ${pp.offer}`);
+        ok(pp.hadCash ? !/no cash items yet/.test(pp.txt) : /no cash items yet/.test(pp.txt) && !/max money then sets|Add it to/.test(pp.txt),
+          `preset right after the prologue + max money: the preview ${pp.hadCash ? 'does not say the save has no cash items' : 'says the save has no cash items, so neither the award nor max money is promised'}`);
         ok(maxed(pp.cash, pp.msg) && pp.dirty === 0 && pp.back, 'preset right after the prologue + max money: the money part applied or named as not applied; Undo restores: ' + pp.msg);
         for (const f of ['0', '1']) fs.writeFileSync(path.join(__dirname, 'out-story-preset-prologue-' + f), Buffer.from(pp.r[f], 'base64'));
       }
