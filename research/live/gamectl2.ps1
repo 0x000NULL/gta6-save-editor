@@ -57,8 +57,9 @@ switch ($Cmd) {
     if ($started) {
       New-Item -ItemType Directory -Force (Split-Path $KeysFile) | Out-Null
       Set-Content -Path $KeysFile -Value '' -Encoding ascii -NoNewline      # lines there before the run are skipped anyway
-      # 'play' clears every VICTORY_ variable it was started with (play.rs, leftovers): a switch has to come as --set
-      Start-Process -FilePath $Exe -ArgumentList 'play', "`"$Game`"", '--res', '1440', '--dlss', 'off', '--fg-type', 'auto', '--fps', '1000', '--set', "VICTORY_KEYS_FILE=$KeysFile" -WorkingDirectory (Split-Path (Split-Path (Split-Path $Exe)))
+      # 'play' clears every VICTORY_ variable it was started with (play.rs, leftovers): a switch has to come as --set.
+      # Never full screen (Ethan, 2026-12-13): the window is capped at 1280x720 so he can keep working beside it.
+      Start-Process -FilePath $Exe -ArgumentList 'play', "`"$Game`"", '--res', '1440', '--dlss', 'off', '--fg-type', 'auto', '--fps', '1000', '--set', "VICTORY_KEYS_FILE=$KeysFile", '--set', 'VICTORY_WINDOW_MAX=1280x720' -WorkingDirectory (Split-Path (Split-Path (Split-Path $Exe)))
     }
     $w = $null
     for ($i = 0; $i -lt 120 -and -not $w; $i++) { try { $w = Get-GameWindow } catch { Start-Sleep 1 } }
