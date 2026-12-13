@@ -707,7 +707,7 @@ function quickBox() {
   const p = el('div', 'quick'), f = document.createDocumentFragment(); p.append(el('span', 'muted', 'Presets: '));
   const end = button('Story complete + max money + all collectibles', 's', () => preset('end', ['money', 'collect']));
   end.title = 'Skips the story to its end as Missions › End of story does, then sets max money and marks every collectible found. A preview comes first; Apply does all three, and one Undo takes them back. '
-    + 'Confirmed in game one by one: a skip to the end, money, collectibles found. The three together are not checked in game yet. ' + NOT_100 + ' ' + NOT_GIVEN;
+    + 'Checked in game on their own: a skip to the end, and money set. Marking collectibles found was checked on five of them, not on every one at once, and the three together are not checked in game yet. ' + NOT_100 + ' ' + NOT_GIVEN;
   end.dataset.preset = 'end';
   const sel = el('select', '', `<option value="prologue" title="${esc(PROLOGUE_ABOUT)}">Right after the prologue (not checked in game yet)</option>`
     + [2, 3, 4, 5].map(n => `<option value="${n}" title="As Missions › Start of chapter ${n}: a save skipped there was loaded in the game.">Start of chapter ${n}</option>`).join(''));
@@ -724,7 +724,7 @@ function quickBox() {
 let PRESET = { at: '2', money: false };
 const NOT_GIVEN = 'A skip does not hand out what the skipped missions give: weapons, items, vehicles, contacts, unlocks.';
 const NOT_100 = 'It is not the game\'s 100% completion: the game counts 35 categories toward that (the story is half of it), and the page cannot set them all.';
-const PROLOGUE_ABOUT = 'Plays the Prologue and Gone Fishing forward and stops where chapter 1\'s first missions are on offer (Unwanted Attention, Lab Fees, Gear Up, Just a Scratch; none of them starts by itself). '
+const PROLOGUE_ABOUT = 'Marks the Prologue and Gone Fishing passed (the missions themselves do not run, so what they hand out does not arrive) and stops where chapter 1\'s first missions are on offer (Unwanted Attention, Lab Fees, Gear Up, Just a Scratch; none of them starts by itself). '
   + 'For a save made during the prologue: start a new game, let the game autosave, and open that save. Not checked in game yet.'
   + ' A save from early in the prologue has no cash yet, and the skip does not hand it out, so max money cannot apply to it.';
 const recipeNames = ids => ids.map(id => RECIPES.find(r => r.id === id).label.toLowerCase()).join(' and ');
@@ -750,7 +750,7 @@ function preset(at, then) {
     renderTabs(); $('skipbox')?.scrollIntoView({ block: 'nearest' }); return;
   }
   if (at === 'end') return previewSkip(label, (G, t, o) => StorySkip.skip(G, t, 'end', o), false, null, then,
-    `<p><b>This preset as a whole is not checked in game yet.</b> Its parts are, one by one: a skip to the end of the story, money set, collectibles found. ${esc(NOT_100)}</p>`);
+    `<p><b>This preset as a whole is not checked in game yet.</b> Checked in game on their own: a skip to the end of the story, and money set; marking collectibles found was checked on five of them, not on every one at once. ${esc(NOT_100)}</p>`);
   previewSkip(label, (G, t, o) => StorySkip.skip(G, t, 'chapter ' + c.n, o), true, at === 'prologue' ? null : chapterSelf(G, c), then,
     at === 'prologue' ? `<p><b>Not checked in game yet.</b> A save skipped to right after the prologue${esc(both)} was not loaded in the game. From the game's own autosave during the prologue, the completion records and finished story steps it writes equal those of the game's own autosave after Gone Fishing in the same playthrough; the steps in progress differ.${then.includes('money') ? ' A save from early in the prologue has no cash yet, and the skip does not hand it out, so max money may not apply.' : ''}</p>`
       : then.length ? `<p><b>A chapter start${esc(both)} is not checked in game yet as one save.</b> Each part is, on its own: a skip to the start of chapters 2 to 5, money set.</p>` : '');
@@ -1064,7 +1064,7 @@ function applySkip() {
   if (Object.values(StorySkip.BLOCK).some((h, i) => texts[h] !== P.base[i])) { status('The save changed after the preview: press the button again.', 'bad'); renderTabs(); return; }
   UNDO = { texts: {}, after: {}, pct: STORY.c.newCompletion, label: STORY.c.newLabel, word: STORY.c.newMenuWord, what: P.label };
   for (const [h, t] of Object.entries(P.r.texts)) { const k = STORY.c.jsav.entries.findIndex(e => hx(e.hash) === h); UNDO.texts[k] = STORY.docs[k].result(); STORY.docs[k].replace(t); }
-  const give = P.r.report.cash > 0 && !P.r.report.rewind && GIVE ? cashEntries().find(e => e.label === GIVE) : null;
+  const give = P.r.report.cash > 0 && !P.r.report.rewind && GIVE && !(P.then && P.then.includes('money')) ? cashEntries().find(e => e.label === GIVE) : null;
   if (give) {   // setCash also moves its stat copy (Stats_2, already a skip block); Inventory_2 joins the undo
     const ki = blockIndex('Inventory_2'); if (UNDO.texts[ki] === undefined) UNDO.texts[ki] = STORY.docs[ki].result();
     setCash(give, String(Math.min(CAPS[give.label] ?? Infinity, Number(give.doc.literal(give.n)) + P.r.report.cash))); UNDO.cash = [CASH_WHO[give.label], P.r.report.cash];
@@ -1118,7 +1118,7 @@ function skipBox(G, P) {
   const n = R.passes.length, changed = Object.keys(P.r.texts).length, recName = c => mTitle(G.missions.find(m => m.name === c) || { title: c, kind: '' }) + (EXPERT ? ` (${c})` : '');
   const menu = (StorySkip.menuWord(G, 0, R).known ? '' : ' The load menu shows the old mission name until the game\'s first autosave.')
     // the game counts every type-1 record and stops at 100: records added by hand can fill it before the story ends
-    + (R.storyPct >= 100 && !P.S.tokens.has(parseInt(G.chapters[4].completeToken, 16)) ? ' Completion is 100% before the end of the story because the save holds completion records added by hand (the game counts every record and stops at 100%); the load menu then shows the overall completion.' : '');
+    + (R.storyPct >= 100 && !P.S.tokens.has(parseInt(G.chapters[4].completeToken, 16)) ? ' Story completion is 100% before the end of the story because the save holds completion records added by hand (the game counts every record and stops at 100%); the load menu then shows the overall completion.' : '');
   b.innerHTML = `<h3>${esc(P.label)}</h3>`
     + (!changed ? '<p>Nothing to change: the save is already there.</p>'
       : `<p>${n} mission result${n === 1 ? '' : 's'} will be delivered, in story order. Afterwards: ${esc(storyWhere(G, P.S, P.rows).text)}</p>`
@@ -1132,7 +1132,9 @@ function skipBox(G, P) {
     const past = button(`Skip past ${mTitle(P.self)} instead`, 's', () => previewSkip(`${P.label}, past ${mTitle(P.self)} (it starts by itself)`, (G, t, o) => StorySkip.skip(G, t, P.self.node, { ...o, passTarget: true }), false, null, P.then, P.tested));
     b.querySelector('.warn.self').append(past);
   }
-  if (R.cash > 0 && !R.rewind) {   // award cash on the way (storyflow.json awards): to whom, the game's data rarely says
+  if (R.cash > 0 && !R.rewind && P.then && P.then.includes('money'))   // max money sets both cash slots afterwards, so the award is not asked for
+    b.insertBefore(el('p', 'note', `The missions passed here pay $${R.cash.toLocaleString()} from the story's own awards; max money then sets Jason's and Lucia's cash to $${CAPS.wallet.toLocaleString()} each, so it is not asked for.`), b.querySelector('details') || null);
+  else if (R.cash > 0 && !R.rewind) {   // award cash on the way (storyflow.json awards): to whom, the game's data rarely says
     const cs = cashEntries(), room = e => (CAPS[e.label] ?? 0) - Number(e.doc.literal(e.n)), lab = el('label', 'note');
     if (GIVE === undefined || (GIVE !== '' && !cs.some(e => e.label === GIVE))) GIVE = cs.length ? cs.slice().sort((a, b) => room(b) - room(a))[0].label : '';
     const sel = el('select', '', [...cs.map(e => `<option value="${e.label}">${esc(CASH_WHO[e.label] || e.label)}</option>`), '<option value="">nobody</option>'].join('')); sel.value = GIVE; sel.onchange = () => { GIVE = sel.value; };

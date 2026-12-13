@@ -127,7 +127,7 @@ const files = filesOf(root);
       ok(cu[0] && cu[1], 'Undo after a later story-block edit refuses and keeps the edit: ' + cu);
       // a chapter 5 preview whose completion reaches 100% before the end says why (records added by hand)
       const c5 = await b.evaluate(`(() => { ${LOAD} ${MTAB} const btn = [...document.querySelectorAll('#pane button')].find(x => x.textContent === 'Start of chapter 5'); if (!btn) return null;
-        btn.click(); const R = PREVIEW.r && PREVIEW.r.report, t = $('skipbox').innerText; PREVIEW = null; renderTabs(); return R ? [R.storyPct, /Completion is 100% before the end/.test(t)] : null; })()`);
+        btn.click(); const R = PREVIEW.r && PREVIEW.r.report, t = $('skipbox').innerText; PREVIEW = null; renderTabs(); return R ? [R.storyPct, /Story completion is 100% before the end/.test(t)] : null; })()`);
       if (c5) ok((c5[0] >= 100) === c5[1], `chapter 5 preview: completion ${c5[0]}%, the 100%-before-the-end note ${c5[1] ? 'shown' : 'not shown'}`);
       await b.evaluate(LOAD + ' 1');   // fresh state for the rest
     }
@@ -342,19 +342,19 @@ const files = filesOf(root);
         ${PICK('n', 'money')}
         const box = $('skipbox'), apply = [...box.querySelectorAll('button')].find(x => x.textContent === 'Apply');
         if (!apply) { res.push({ n, refused: box.innerText.slice(0, 200) }); continue; }
-        const note = /not checked in game yet as one save/.test(box.innerText); apply.click();
+        const note = /not checked in game yet as one save/.test(box.innerText), ask = /Add it to/.test(box.innerText); apply.click();
         const t = storyTexts(), same = Object.entries(want.texts).every(([h, x]) => (money && h === StorySkip.BLOCK.stats) || t[h] === x);
         const where = ${WHERE}.find(x => x.startsWith('Where')), cash = cashEntries().map(e => e.doc.literal(e.n)), msg = $('status').textContent;
         const r = money ? await ${OUT} : null, label = STORY.c.newLabel === want.report.label;
         [...document.querySelectorAll('#pane button')].find(x => x.textContent.startsWith('Undo')).click();
-        res.push({ n, money, note, same, label, where, cash, msg, r, dirty: STORY.docs.filter(d => d.dirty).length, back: ${HDR} === h0 });
+        res.push({ n, money, note, ask, same, label, where, cash, msg, r, dirty: STORY.docs.filter(d => d.dirty).length, back: ${HDR} === h0 });
       }
       PRESET = { at: '2', money: false }; return res; })()`);
     for (const c of pc) {
       if (c.skip) { console.log(`skip  preset start of chapter ${c.n}: the engine refuses on this save (${c.skip})`); continue; }
       if (c.refused) { ok(false, `preset start of chapter ${c.n}: refused: ${c.refused}`); continue; }
-      ok(c.same && c.label && new RegExp('Chapter ' + c.n).test(c.where) && c.note === c.money && (!c.money || maxed(c.cash, c.msg)) && c.dirty === 0 && c.back,
-        `preset start of chapter ${c.n}${c.money ? ' + max money' : ''}: the story blocks equal storyskip's own 'chapter ${c.n}' (${c.where}); Undo restores`);
+      ok(c.same && c.label && new RegExp('Chapter ' + c.n).test(c.where) && c.note === c.money && (!c.money || (maxed(c.cash, c.msg) && !c.ask)) && c.dirty === 0 && c.back,
+        `preset start of chapter ${c.n}${c.money ? ' + max money' : ''}: the story blocks equal storyskip's own 'chapter ${c.n}' (${c.where})${c.money ? '; the award cash is not asked for' : ''}; Undo restores`);
       if (c.r) for (const f of ['0', '1']) fs.writeFileSync(path.join(__dirname, 'out-story-preset-ch-' + f), Buffer.from(c.r[f], 'base64'));
     }
     // right after the prologue, on a save past it: refused, nothing changed; the rest of the preset applies on its own and the status says what did not
