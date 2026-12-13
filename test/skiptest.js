@@ -29,6 +29,8 @@
 //     gives LF's type-1 set except the records named here with their reason.
 // (e) The game's own saves: verify() finds nothing in each as it is, complete() takes every mission on offer in it, and a
 //     skip to Caught Slipping (bil_red, its holder held by its components) works from Lab Fees and chapter 2.
+// (h) Right after the prologue: 'chapter 1' from the game's (Autosave) Prologue of 2026-11-30 must leave the completion records
+//     and finished steps of the game's own (Autosave) Gone Fishing of that playthrough (in progress differs; printed).
 const fs = require('fs'), path = require('path'), D = require('./flowdiff.js'), K = require('../storyskip.js');
 const { textsOf, openDir, loadG } = require('./mkskip.js');
 const SP = D.SP, B = 'H:/GTA6/save-backups/tests-20261202/';
@@ -39,7 +41,8 @@ const SAVE = { LF: SP + '/eg/editor/saves/0009000000000001/00000000-0000-0000-00
   CH2b: B + 'keep-CHAPTER2-v132', GF: 'H:/GTA6/save-backups/real-saves-20261203-before-endgame/0009000000000001/00000000-0000-0000-0000-00007952987a/SARC0015~f3ad35e1a05a7da0/v21',
   ENDA: B + 'cand-end-autosave-173136',
   ENDLFA: B + 'cand-endlf-autosave-173655', ENDGFA: B + 'cand-endreal-autosave-175729',
-  GFM: 'H:/GTA6/save-backups/real-saves-20261203-before-endgame/0009000000000001/00000000-0000-0000-0000-00007952987a/SARC0000~f3a9b4e1a0576c96/v1', play: 'H:/GTA6/save-backups/ch2-candidates/play/SARC0007~f3a9b7e1a05771af/v1' };
+  GFM: 'H:/GTA6/save-backups/real-saves-20261203-before-endgame/0009000000000001/00000000-0000-0000-0000-00007952987a/SARC0000~f3a9b4e1a0576c96/v1', play: 'H:/GTA6/save-backups/ch2-candidates/play/SARC0007~f3a9b7e1a05771af/v1',
+  PRO: 'H:/GTA6/save-backups/chapter1-2026-11-30/SARC0015~f3ad35e1a05a7da0/v2', OW: 'H:/GTA6/save-backups/openworld-2026-11-30/SARC0015~f3ad35e1a05a7da0/v3' };
 // the results of each real step, in live order (findings/savetruth.md 1; V94's run passed Pipework only)
 const STEPS = [['LF', 'V94', ['3A0F4AB6']],
   ['LF', 'V117', ['BE16EF50', '3A0F4AB6', '8D1D5CB9', 'CF59487D', '2BDCBCCF', '82F71C77', '286E9662', '018E507B']],
@@ -269,6 +272,14 @@ console.log('\n(g) records ahead of the story (D3)');
   const m0 = K.missions(G, texts('GF')).find(m => m.node === 'A03CE927'), r2 = K.skip(G, texts('GF'), 'chapter 2'), m2 = K.missions(G, { ...texts('GF'), ...r2.texts }).find(m => m.node === 'A03CE927');
   console.log(`GF What's in the Bag?: ${m0.state} (record ahead ${m0.aheadRecord}); after chapter 2: ${m2.state} (${m2.aheadRecord})`);
   if (m0.state !== 'not yet' || !m0.aheadRecord || m2.state !== 'on offer' || !m2.aheadRecord) bad.push('GF missions(): What\'s in the Bag? state with its record ahead');
+}
+console.log('\n(h) right after the prologue: (Autosave) Prologue -> chapter 1, against (Autosave) Gone Fishing (2026-11-30)');
+{
+  const r = K.skip(G, texts('PRO'), 'chapter 1', { dropAhead: true }), S = K.read(G, { ...texts('PRO'), ...r.texts }), R = K.read(G, texts('OW'));
+  const same = (a, b) => a.length === b.length && a.every(x => b.includes(x));
+  console.log(`passed ${r.report.passes.map(p => p.title).join(', ')}; records ${S.completions.join(' ')}; finished ${S.finished.size}; in progress ${[...S.active.keys()].filter(x => !R.active.has(x)).length} only ours, ${[...R.active.keys()].filter(x => !S.active.has(x)).length} only the game's`);
+  if (!same(S.completions, R.completions)) bad.push(`prologue: records ${S.completions.join(' ')}, the game's ${R.completions.join(' ')}`);
+  if (!same([...S.finished], [...R.finished])) bad.push('prologue: finished steps differ from the game\'s');
 }
 console.log(bad.length ? `\nskiptest FAILED (${bad.length}):\n  ` + bad.join('\n  ') : '\nskiptest ok');
 process.exitCode = bad.length ? 1 : 0;

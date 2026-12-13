@@ -40,6 +40,22 @@ each tab, each through the tabs' setters: max money ($20,000 each for Jason and 
 all collectibles (every one the save lists), everything unlocked (818 items the game's own awards unlock and nothing
 locks again: `names/mkunlocks.py`; not checked in game). The Money and Items tabs name inventories c0000003 and
 c0000002 as Jason's and Lucia's (the item database's owners), not "wallet" and "house stash" as before.
+Presets below them, made from the save opened (no save is hosted): "Story complete + max money + all collectibles"
+(the Missions tab's End of story, then those two quick changes), and a select of "Right after the prologue" and "Start
+of chapter 2" to "5" with "+ max money". The story part is the Missions tab's own skip: the same preview (with what a skip
+does not give), Apply, and one Undo, which also takes back the quick changes the preset ran (every block they change joins
+the skip's undo); the list before download shows it as one "Story:" line. A part that cannot apply is named in the status
+line and the rest still applies: a save with no cash items yet gets no max money; a story past the target is refused,
+with "Apply max money only" (or "Apply max money and all collectibles only") offered. Forward only, as the Missions
+tab's chapter buttons: a chapter start the save is at or past is refused, and going back stays in the Missions tab.
+"Right after the prologue" is `StorySkip.skip`'s `'chapter 1'` (the Prologue and Gone Fishing passed; Unwanted
+Attention, Lab Fees, Gear Up and Just a Scratch on offer), for a save made during the prologue. A save from early in
+the prologue (larp's (Autosave) Prologue of 2026-12-07) has no cash items yet, and the skip does not hand them out, so
+max money is named as not applied there. Not checked in game: that skip, and a preset with max money or collectibles as
+one save (each part on its own is: the story skips, money, collectibles found). From the game's own (Autosave) Prologue
+of 2026-11-30, `'chapter 1'` leaves the completion records and finished steps of the game's own (Autosave) Gone Fishing
+of that playthrough; the steps in progress differ (`test/skiptest.js` (h)). No preset is the game's 100 % completion:
+35 categories count toward it, and the page cannot write them all.
 The offline research behind these, the self-starting missions, the award cash, the endings and the paint names:
 `research/pso/findings/wf2.md`.
 The story save's 82 blocks are all named, and every field is typed from the game's own
@@ -88,18 +104,24 @@ variable `SP`.
 
 A new game build: `UPDATING.md` (what to redo, in order, and what each step needs).
 
-Tests, with two saves dirs that hold what they need (the Lab Fees test saves, and the real saves as they were
-before the end-of-story tests):
+Tests, with three saves dirs that hold what they need (the Lab Fees test saves, the real saves as they were
+before the end-of-story tests, and larp's own "(Autosave) Prologue" of 2026-12-07, a save made during the prologue):
 
     LF=H:/GTA6/research-scratch/eg/editor/saves/0009000000000001/00000000-0000-0000-0000-00007952987a
     REAL=H:/GTA6/save-backups/real-saves-20261203-before-endgame/0009000000000001/00000000-0000-0000-0000-00007952987a
+    PRO=H:/GTA6/save-backups/larp-saves-20261207-before-ch5/saves/0009000000000001/00000000-0000-0000-0000-00007952987a
     node coretest.js $LF                    # every container round-trips; writes out-story-{0,1}
-    node test/e2e.js build/editor.html $LF    # headless Chrome: every tab, edits, rebuild, and (both saves are before
-    node test/e2e.js build/editor.html $REAL  # chapter 2) a story skip to chapter 2 through the Missions tab,
-                                              # compared with storyskip.js's own output; leaves
-                                              # test/out-story-{0,1} and test/out-story-skip-{0,1}
+    node test/e2e.js build/editor.html $LF $PRO  # headless Chrome: every tab, edits, rebuild, and (both saves are before
+    node test/e2e.js build/editor.html $REAL     # chapter 2) a story skip to chapter 2 through the Missions tab,
+                                              # compared with storyskip.js's own output; the quick changes; the presets
+                                              # (story complete = Missions › End of story plus money and collectibles,
+                                              # each chapter start = storyskip's 'chapter N', right after the prologue
+                                              # refused here and, from $PRO, = 'chapter 1'; each Undo restores); leaves
+                                              # test/out-story-{0,1}, -skip-{0,1}, -recipe-{0,1}, -preset-{0,1},
+                                              # -preset-ch-{0,1} (chapter 3 + money) and -preset-prologue-{0,1}
     python -I gamecheck.py test/out-story-0 test/out-story-1            # the game's own load checks, run natively
     python -I gamecheck.py test/out-story-skip-0 test/out-story-skip-1  # the same on the e2e story skip's output
+    python -I gamecheck.py test/out-story-preset-0 test/out-story-preset-1   # and on -preset-ch-*, -preset-prologue-*
 
 The saves dir holds one folder per container, as VIctory and larp keep them: `SARC00NN~<16 hex>/vN/{0,1,manifest}`,
 `Player~…/vN/…` and `SettingsProfileSettings~…/vN/…`.
@@ -124,8 +146,9 @@ from the repo `research/pso/flowfacts.json`, `fullchain.json`, `storydeps.json`,
 `missionorder.txt`.
 `test/skiptest.js` reads SP (`eg/editor/saves`, `lt/v94`, `eg/savetruth/listings.json`),
 `H:/GTA6/save-backups/tests-20261202` (keep-* and cand-*-autosave-*), `skip-candidates/_prev-before-engine-fix`,
-`ch2-candidates/play` and the real saves backup above; `test/flowdiff.js --selftest` reads SP (`newzip/`,
-`e2e-saves/`, the Lab Fees save) and `H:/GTA6/save-backups/{chapter1,openworld}-2026-11-30` and `test-slots`.
+`ch2-candidates/play`, the real saves backup above and `H:/GTA6/save-backups/{chapter1,openworld}-2026-11-30`;
+`test/flowdiff.js --selftest` reads SP (`newzip/`, `e2e-saves/`, the Lab Fees save) and
+`H:/GTA6/save-backups/{chapter1,openworld}-2026-11-30` and `test-slots`.
 
 Deploying: copy `build/editor.html` to `projects.ethanaldrich.net/site/gta6-save-editor/` and deploy that folder with
 the steps in that repo's README ("GTA VI save editor"). Each deploy of this page needs the owner's OK; the site's

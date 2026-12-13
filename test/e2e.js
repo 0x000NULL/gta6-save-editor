@@ -1,13 +1,17 @@
-// node test/e2e.js <built editor.html> <saves dir (…/0009…/<guid>)>
+// node test/e2e.js <built editor.html> <saves dir (…/0009…/<guid>)> [saves dir of a save made during the prologue]
 // Loads the save into the page, renders every tab and block, makes structural and leaf edits, rebuilds, and checks
 // the rebuilt story decodes to exactly the edited documents. Leaves test/out-story-{0,1} for gamecheck.py, and after a
-// story skip to chapter 2 done through the Missions tab (when the save is before it) test/out-story-skip-{0,1}.
+// story skip to chapter 2 done through the Missions tab (when the save is before it) test/out-story-skip-{0,1}; the quick
+// changes test/out-story-recipe-{0,1}, the presets test/out-story-preset-{0,1} (story complete + money + collectibles) and
+// test/out-story-preset-ch-{0,1} (chapter 3 + money), and with the third folder test/out-story-preset-prologue-{0,1}.
 global.WBSIGN = require('../wbsign.js');
 const fs = require('fs'), path = require('path'), C = require('../savecore.js'), { launch } = require('./cdp.js');
-const [page, root] = process.argv.slice(2);
-const files = {};
-for (const d of fs.readdirSync(root)) for (const v of fs.readdirSync(path.join(root, d))) for (const f of fs.readdirSync(path.join(root, d, v)))
-  files[`saves/${d}/${v}/${f}`] = fs.readFileSync(path.join(root, d, v, f)).toString('base64');
+const [page, root, proRoot] = process.argv.slice(2);
+const filesOf = root => { const files = {};
+  for (const d of fs.readdirSync(root)) for (const v of fs.readdirSync(path.join(root, d))) for (const f of fs.readdirSync(path.join(root, d, v)))
+    files[`saves/${d}/${v}/${f}`] = fs.readFileSync(path.join(root, d, v, f)).toString('base64');
+  return files; };
+const files = filesOf(root);
 (async () => {
   const b = await launch(); let fail = 0;
   const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; };
@@ -37,6 +41,7 @@ for (const d of fs.readdirSync(root)) for (const v of fs.readdirSync(path.join(r
     ok(simple.length === 7 && simple.every(x => !x[1]), 'simple view shows 7 tabs and no hashes: ' + JSON.stringify(simple));
     // Missions tab: the story skip's flow list, by chapter (rows: [title, state class])
     const MTAB = "TAB = [...document.querySelectorAll('#tabs button')].findIndex(x => x.textContent === 'Missions'); renderTabs();";
+    const LOAD = `load(new Map(Object.entries(__F).map(([k, v]) => [k, Uint8Array.from(atob(v), c => c.charCodeAt(0))])));`;
     const ROWS = "[...document.querySelectorAll('#pane table.missions tr')].map(tr => [tr.children[1] && tr.children[1].firstChild && tr.children[1].firstChild.textContent, tr.className])";
     const order = await b.evaluate(`(() => { ${MTAB}
       const ch = [...document.querySelectorAll('#pane details.colset > summary b')].slice(0, 5).map(x => x.textContent), rows = ${ROWS};
@@ -85,7 +90,6 @@ for (const d of fs.readdirSync(root)) for (const v of fs.readdirSync(path.join(r
       ok(fields.every(f => ['label', 'header +0x154', 'header +0x158', 'header time', 'in progress', 'finished', 'content GUIDs', 'completion', 'tokens', 'persistent flag', 'Discovery', 'DiscoveryOrder', 'stat 702d5a0c', 'stat 88b7a27f', 'stat story %', 'stat total %'].includes(f)), 'against the source only story fields differ: ' + fields.join(', '));
       fs.writeFileSync(path.join(__dirname, 'out-story-skip-0'), pb0); fs.writeFileSync(path.join(__dirname, 'out-story-skip-1'), pb1);
       // Complete on an offered mission, then Undo: the blocks go back to the loaded text
-      const LOAD = `load(new Map(Object.entries(__F).map(([k, v]) => [k, Uint8Array.from(atob(v), c => c.charCodeAt(0))])));`;
       const cp = await b.evaluate(`(() => { ${LOAD} ${MTAB}
         const btn = [...document.querySelectorAll('#pane tr.offer button')].find(x => !/^an unnamed/.test(x.closest('tr').children[1].firstChild.textContent)), name = btn.closest('tr').children[1].firstChild.textContent; btn.click();
         const hdr = () => JSON.stringify([STORY.c.newLabel, STORY.c.newCompletion, STORY.c.newMenuWord]), h0 = hdr(), rec = PREVIEW.r.report.completionsAdded.length;
@@ -292,7 +296,7 @@ for (const d of fs.readdirSync(root)) for (const v of fs.readdirSync(path.join(r
     ok(wb[0] === 'true,false' && wb[1] === '9,9' && wb[2], 'write back: written and read back, a bad read-back reported, a missing path writes nothing: ' + JSON.stringify(wb));
     // quick changes on a freshly loaded save: each recipe's button, then the rebuilt save for gamecheck (test/out-story-recipe-*)
     const rc = await b.evaluate(`(async () => { load(new Map(Object.entries(__F).map(([k, v]) => [k, Uint8Array.from(atob(v), c => c.charCodeAt(0))]))); TAB = 0; renderTabs();
-      const ids = [...document.querySelectorAll('#pane .quick button')].map(x => x.dataset.recipe), msgs = {};
+      const ids = [...document.querySelectorAll('#pane .quick button[data-recipe]')].map(x => x.dataset.recipe), msgs = {};
       for (const id of ids) { document.querySelector('#pane .quick button[data-recipe=' + id + ']').click(); msgs[id] = $('status').textContent; }
       const cash = cashEntries().map(e => e.label + '=' + e.doc.literal(e.n)), cs = collectibleSets(), left = [...cs.sets.values()].flat().filter(x => cs.doc.literal(x.flag) === '0').length;
       const { out } = await buildOutputs(), r = {}; for (const f of ['0', '1']) { let s = ''; for (const x of out.get(STORY.dir + '/' + f)) s += String.fromCharCode(x); r[f] = btoa(s); }
@@ -300,6 +304,89 @@ for (const d of fs.readdirSync(root)) for (const v of fs.readdirSync(path.join(r
     ok(rc.ids.includes('money') && rc.ids.includes('collect') && rc.ids.includes('unlock') && rc.left === 0 && rc.cash.every(x => /=20000$/.test(x)) && Object.values(rc.msgs).every(m => !/: (this save|Could)/.test(m) || /no cash/.test(m)),
       'quick changes: max money and all collectibles applied (' + rc.cash.join(', ') + '; ' + Object.values(rc.msgs).join(' | ') + ')');
     for (const f of ['0', '1']) fs.writeFileSync(path.join(__dirname, 'out-story-recipe-' + f), Buffer.from(rc.r[f], 'base64'));
+    // presets: the story part is the Missions tab's own skip (its preview, Apply and Undo); the quick changes run inside that Undo
+    const HDR = 'JSON.stringify([STORY.c.newLabel, STORY.c.newCompletion, STORY.c.newMenuWord])';
+    const SKIPB = "Object.values(StorySkip.BLOCK).filter(h => h !== StorySkip.BLOCK.stats).map(h => storyTexts()[h]).join('|')";
+    const OUT = "(async () => { const { out } = await buildOutputs(), r = {}; for (const f of ['0', '1']) { let s = ''; for (const x of out.get(STORY.dir + '/' + f)) s += String.fromCharCode(x); r[f] = btoa(s); } return r; })()";
+    const WHERE = "[...document.querySelectorAll('#pane .leaf')].map(x => x.textContent)";
+    const PICK = (at, money) => `const q = document.querySelectorAll('#pane .quick')[1], sel = q.querySelector('select'), cb = q.querySelector('input[type=checkbox]');   // at, money: page expressions
+      sel.value = ${at}; sel.onchange(); cb.checked = ${money}; cb.onchange(); q.querySelector('button[data-preset=chapter]').click();`;
+    const maxed = (cash, msg) => cash.length ? cash.every(x => x === '20000') && !/Not applied/.test(msg) : /Not applied: max money \(this save has no cash items yet/.test(msg);
+    await b.evaluate('setExpert(false); 1');
+    const viaTab = await b.evaluate(`(() => { ${LOAD} ${MTAB} GIVE = ''; const btn = [...document.querySelectorAll('#pane button')].find(x => x.textContent === 'End of story'); if (!btn) return null;
+      btn.click(); [...$('skipbox').querySelectorAll('button')].find(x => x.textContent === 'Apply').click(); return [${SKIPB}, ${HDR}]; })()`);
+    if (!viaTab) console.log('skip  preset story complete: this save has no "End of story" (the story is complete)');
+    else {
+      const pe = await b.evaluate(`(async () => { ${LOAD} TAB = 0; renderTabs(); GIVE = ''; const h0 = ${HDR};
+        document.querySelector('#pane .quick button[data-preset=end]').click();
+        const txt = $('skipbox').innerText, tab = document.querySelector('#tabs .sel').textContent;
+        [...$('skipbox').querySelectorAll('button')].find(x => x.textContent === 'Apply').click();
+        const msg = $('status').textContent, cash = cashEntries().map(e => e.doc.literal(e.n)), cs = collectibleSets(), left = [...cs.sets.values()].flat().filter(x => cs.doc.literal(x.flag) === '0').length;
+        const got = [${SKIPB}, ${HDR}], where = ${WHERE}.find(x => x.startsWith('Where')), r = await ${OUT};
+        renderReview(); const lis = [...$('review').querySelectorAll('li')], li = lis.find(x => x.textContent.startsWith('Story: Skip to the end of the story, then max money and all collectibles'));
+        const solo = lis.filter(x => /^Money: /.test(x.textContent)).map(x => !!x.querySelector('button'));   // the money lines undo with the preset only
+        if (li) li.querySelector('button').click();
+        return { txt, tab, msg, cash, left, got, where, r, solo, listed: !!li, dirty: STORY.docs.filter(d => d.dirty).length, back: ${HDR} === h0 }; })()`);
+      ok(pe.tab === 'Missions' && /Then, on Apply: max money and all collectibles/.test(pe.txt) && /as a whole is not checked in game yet/.test(pe.txt) && /35 categories/.test(pe.txt) && /does not give/.test(pe.txt),
+        'preset story complete: the Missions tab\'s preview, saying what else it does, what is not checked in game, that it is not 100%, and what a skip does not give');
+      ok(pe.got[0] === viaTab[0] && pe.got[1] === viaTab[1] && /story is complete/.test(pe.where), 'preset story complete: the story blocks and header equal Missions › End of story ' + pe.got[1]);
+      ok(pe.left === 0 && maxed(pe.cash, pe.msg) && /^Done: Skip to the end of the story, then max money and all collectibles\..*all collectibles: /.test(pe.msg), 'preset story complete: max money and all collectibles too: ' + pe.msg);
+      ok(pe.listed && (!pe.cash.length || pe.solo.length > 0) && !pe.solo.includes(true) && pe.dirty === 0 && pe.back,
+        'preset story complete: one "Story:" line with an undo in the list before download (its money lines have none), and that undo restores every block and the header');
+      for (const f of ['0', '1']) fs.writeFileSync(path.join(__dirname, 'out-story-preset-' + f), Buffer.from(pe.r[f], 'base64'));
+    }
+    // the chapter starts: each equals storyskip's own 'chapter N' (chapter 3 with max money, whose Stats_2 also holds the cash copies)
+    const pc = await b.evaluate(`(async () => { const res = [];
+      for (const n of ['2', '3', '4', '5']) { ${LOAD} TAB = 0; renderTabs(); GIVE = ''; const money = n === '3', h0 = ${HDR};
+        let want; try { want = StorySkip.skip(skipG(), storyTexts(), 'chapter ' + n, { ending: ENDING, dropAhead: DROP }); } catch (e) { res.push({ n, skip: e.message }); continue; }
+        ${PICK('n', 'money')}
+        const box = $('skipbox'), apply = [...box.querySelectorAll('button')].find(x => x.textContent === 'Apply');
+        if (!apply) { res.push({ n, refused: box.innerText.slice(0, 200) }); continue; }
+        const note = /not checked in game yet as one save/.test(box.innerText); apply.click();
+        const t = storyTexts(), same = Object.entries(want.texts).every(([h, x]) => (money && h === StorySkip.BLOCK.stats) || t[h] === x);
+        const where = ${WHERE}.find(x => x.startsWith('Where')), cash = cashEntries().map(e => e.doc.literal(e.n)), msg = $('status').textContent;
+        const r = money ? await ${OUT} : null, label = STORY.c.newLabel === want.report.label;
+        [...document.querySelectorAll('#pane button')].find(x => x.textContent.startsWith('Undo')).click();
+        res.push({ n, money, note, same, label, where, cash, msg, r, dirty: STORY.docs.filter(d => d.dirty).length, back: ${HDR} === h0 });
+      }
+      PRESET = { at: '2', money: false }; return res; })()`);
+    for (const c of pc) {
+      if (c.skip) { console.log(`skip  preset start of chapter ${c.n}: the engine refuses on this save (${c.skip})`); continue; }
+      if (c.refused) { ok(false, `preset start of chapter ${c.n}: refused: ${c.refused}`); continue; }
+      ok(c.same && c.label && new RegExp('Chapter ' + c.n).test(c.where) && c.note === c.money && (!c.money || maxed(c.cash, c.msg)) && c.dirty === 0 && c.back,
+        `preset start of chapter ${c.n}${c.money ? ' + max money' : ''}: the story blocks equal storyskip's own 'chapter ${c.n}' (${c.where}); Undo restores`);
+      if (c.r) for (const f of ['0', '1']) fs.writeFileSync(path.join(__dirname, 'out-story-preset-ch-' + f), Buffer.from(c.r[f], 'base64'));
+    }
+    // right after the prologue, on a save past it: refused, nothing changed; the rest of the preset applies on its own and the status says what did not
+    const pr = await b.evaluate(`(() => { ${LOAD} TAB = 0; renderTabs(); ${PICK("'prologue'", 'true')}
+      const box = $('skipbox'), txt = box.innerText, btns = [...box.querySelectorAll('button')].map(x => x.textContent), d0 = STORY.docs.filter(d => d.dirty).length;
+      const rest = [...box.querySelectorAll('button')].find(x => x.textContent === 'Apply max money only'); if (rest) rest.click();
+      const msg = $('status').textContent, cash = cashEntries().map(e => e.doc.literal(e.n)); PRESET = { at: '2', money: false };
+      return { txt, btns, d0, msg, cash }; })()`);
+    ok(/past the prologue already/.test(pr.txt) && /made during the prologue/.test(pr.txt) && !pr.btns.includes('Apply') && pr.btns.includes('Apply max money only') && pr.d0 === 0
+      && /Not applied: the story skip \(the story is past the prologue already\)/.test(pr.msg) && (pr.cash.length ? pr.cash.every(x => x === '20000') : /max money \(this save has no cash/.test(pr.msg)),
+      'preset right after the prologue on a save past it: refused, nothing changed; "Apply max money only" applies the rest and says what did not apply: ' + pr.msg);
+    // right after the prologue, from a save made during it (the third folder)
+    if (!proRoot) console.log('skip  preset right after the prologue: no save made during the prologue given (third argument)');
+    else {
+      const pp = await b.evaluate(`(async () => { window.__P = ${JSON.stringify(filesOf(proRoot))}; load(new Map(Object.entries(__P).map(([k, v]) => [k, Uint8Array.from(atob(v), c => c.charCodeAt(0))])));
+        TAB = 0; renderTabs(); GIVE = ''; const h0 = ${HDR}, hadCash = cashEntries().length > 0, want = StorySkip.skip(skipG(), storyTexts(), 'chapter 1', { ending: ENDING, dropAhead: DROP });
+        ${PICK("'prologue'", 'true')}
+        const box = $('skipbox'), txt = box.innerText, passes = PREVIEW.r ? PREVIEW.r.report.passes.map(p => p.title).join(', ') : '';
+        const apply = [...box.querySelectorAll('button')].find(x => x.textContent === 'Apply'); if (!apply) return { refused: txt.slice(0, 300) }; apply.click();
+        const msg = $('status').textContent, t = storyTexts(), same = Object.entries(want.texts).every(([h, x]) => (hadCash && h === StorySkip.BLOCK.stats) || t[h] === x);
+        const leaves = ${WHERE}, where = leaves.find(x => x.startsWith('Where')), offer = leaves.find(x => x.startsWith('On offer')), label = STORY.c.newLabel;
+        const cash = cashEntries().map(e => e.doc.literal(e.n)), r = await ${OUT};
+        [...document.querySelectorAll('#pane button')].find(x => x.textContent.startsWith('Undo')).click(); PRESET = { at: '2', money: false };
+        return { txt, passes, msg, same, where, offer, label, cash, r, dirty: STORY.docs.filter(d => d.dirty).length, back: ${HDR} === h0 }; })()`);
+      if (pp.refused) ok(false, 'preset right after the prologue: refused on the prologue save: ' + pp.refused);
+      else {
+        ok(/Not checked in game yet/.test(pp.txt) && /Gone Fishing/.test(pp.passes) && pp.same && pp.label === '(Autosave) Gone Fishing' && /Chapter 1/.test(pp.where) && /Unwanted Attention/.test(pp.offer),
+          `preset right after the prologue: passes ${pp.passes}; equals storyskip's own 'chapter 1'; ${pp.where} ${pp.offer}`);
+        ok(maxed(pp.cash, pp.msg) && pp.dirty === 0 && pp.back, 'preset right after the prologue + max money: the money part applied or named as not applied; Undo restores: ' + pp.msg);
+        for (const f of ['0', '1']) fs.writeFileSync(path.join(__dirname, 'out-story-preset-prologue-' + f), Buffer.from(pp.r[f], 'base64'));
+      }
+    }
     const errs = b.events.filter(e => e.method === 'Runtime.exceptionThrown' || (e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error'));
     ok(errs.length === 0, 'no page errors ' + errs.map(e => JSON.stringify(e.params).slice(0, 300)).join('\n'));
   } catch (e) { console.log('FAIL', e.message); fail++; } finally { b.close(); }

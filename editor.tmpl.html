@@ -675,7 +675,7 @@ function renderTabs() {
 const CAPS = { wallet: 20000, bank: 20000 };   // the cash item's slot f8248dc6 holds at most 20000 (catalog_sp.zmt; a save with 52,480 came back 20,000)
 const RECIPES = [
   { id: 'money', label: 'Max money', about: () => `$${CAPS.wallet.toLocaleString()} for Jason and $${CAPS.bank.toLocaleString()} for Lucia, the most the game lets each carry`,
-    run: () => { const c = cashEntries(); if (!c.length) throw new Error('this save has no cash items yet: the story hands them out in the prologue');
+    run: () => { const c = cashEntries(); if (!c.length) throw new Error('this save has no cash items yet: the prologue hands them out as it is played, and a story skip does not');
       for (const e of c) if (CAPS[e.label] !== undefined) setCash(e, String(CAPS[e.label])); return `cash set to the game's limits`; } },
   { id: 'collect', label: 'All collectibles', about: () => 'every collectible of every set marked found',
     run: () => { const cs = collectibleSets(); if (!cs) throw new Error('this save has no collectibles block'); let n = 0;
@@ -703,7 +703,57 @@ function quickBox() {
   const q = el('div', 'quick'); q.append(el('span', 'muted', 'Quick changes: '));
   for (const r of RECIPES.filter(r => !r.need || r.need())) { const b = button(r.label, 's', () => { try { const msg = r.run(); renderTabs(); refreshDirty(); status(`${r.label}: ${msg}. Download the edited save to keep it.`, 'ok'); } catch (e) { status(`${r.label}: ${e.message}`, 'bad'); } });
     b.title = r.about(); b.dataset.recipe = r.id; q.append(b, ' '); }
-  return q;
+  if (typeof JSON.rawJSON !== 'function') return q;   // the story skip needs lossless numbers (the Missions tab falls back too)
+  const p = el('div', 'quick'), f = document.createDocumentFragment(); p.append(el('span', 'muted', 'Presets: '));
+  const end = button('Story complete + max money + all collectibles', 's', () => preset('end', ['money', 'collect']));
+  end.title = 'Skips the story to its end as Missions › End of story does, then sets max money and marks every collectible found. A preview comes first; Apply does all three, and one Undo takes them back. '
+    + 'Confirmed in game one by one: a skip to the end, money, collectibles found. The three together are not checked in game yet. ' + NOT_100 + ' ' + NOT_GIVEN;
+  end.dataset.preset = 'end';
+  const sel = el('select', '', `<option value="prologue" title="${esc(PROLOGUE_ABOUT)}">Right after the prologue (not checked in game yet)</option>`
+    + [2, 3, 4, 5].map(n => `<option value="${n}" title="As Missions › Start of chapter ${n}: a save skipped there was loaded in the game.">Start of chapter ${n}</option>`).join(''));
+  sel.value = PRESET.at; sel.onchange = () => { PRESET.at = sel.value; };
+  const cb = el('input'), lab = el('label', 'note'); cb.type = 'checkbox'; cb.checked = PRESET.money; cb.onchange = () => { PRESET.money = cb.checked; };
+  lab.title = 'Also sets max money, inside the same Undo. A skip and max money together are not checked in game yet.'; lab.append(cb, ' + max money');
+  const go = button('Skip there', 's', () => preset(PRESET.at, PRESET.money ? ['money'] : []));
+  go.title = 'A preview comes first, as in the Missions tab. ' + NOT_GIVEN; go.dataset.preset = 'chapter';
+  p.append(end, ' ', sel, ' ', lab, ' ', go); f.append(q, p);
+  return f;
+}
+// Presets: the saves people look for (the story complete, the start of a chapter, right after the prologue), made from the
+// save opened. The story part is the Missions tab's own skip (preview, Apply, one Undo); the quick changes run inside that Undo.
+let PRESET = { at: '2', money: false };
+const NOT_GIVEN = 'A skip does not hand out what the skipped missions give: weapons, items, vehicles, contacts, unlocks.';
+const NOT_100 = 'It is not the game\'s 100% completion: the game counts 35 categories toward that (the story is half of it), and the page cannot set them all.';
+const PROLOGUE_ABOUT = 'Plays the Prologue and Gone Fishing forward and stops where chapter 1\'s first missions are on offer (Unwanted Attention, Lab Fees, Gear Up, Just a Scratch; none of them starts by itself). '
+  + 'For a save made during the prologue: start a new game, let the game autosave, and open that save. Not checked in game yet.'
+  + ' A save from early in the prologue has no cash yet, and the skip does not hand it out, so max money cannot apply to it.';
+const recipeNames = ids => ids.map(id => RECIPES.find(r => r.id === id).label.toLowerCase()).join(' and ');
+function runRecipes(ids) {   // a preset's quick changes: what each did, and why one did not apply
+  const done = [], failed = [];
+  for (const id of ids) { const r = RECIPES.find(x => x.id === id); try { done.push(`${r.label.toLowerCase()}: ${r.run()}`); } catch (e) { failed.push(`${r.label.toLowerCase()} (${e.message})`); } }
+  return { done, failed };
+}
+function preset(at, then) {
+  let G, texts, rows, where;
+  try { G = skipG(); texts = storyTexts(); rows = flowRows(G, texts); where = storyWhere(G, StorySkip.read(G, texts), rows); }
+  catch (e) { status(`The story skip cannot read this save here (${e.message}).`, 'bad'); return; }
+  TAB = (EXPERT ? GROUPS : GROUPS.filter(g => SIMPLE[g[0]])).findIndex(g => g[0] === 'Story & missions');   // the preview is drawn there
+  const rest = then.length ? ', then ' + recipeNames(then) : '', both = then.length ? ' with ' + recipeNames(then) : '';
+  // 'chapter 1' stops with the first chain step on offer: the Prologue and Gone Fishing passed
+  const c = at === 'end' ? null : G.chapters[at === 'prologue' ? 0 : +at - 1];
+  const label = (at === 'end' ? 'Skip to the end of the story' : at === 'prologue' ? 'Skip to right after the prologue' : `Skip to the start of ${c.title}`) + rest;
+  const past = at === 'end' ? where.ch === 6 : at === 'prologue' ? rows.find(r => r.step === 0).state !== 'not yet' : c.n <= where.ch;
+  if (past) {   // the Missions tab offers no forward skip here either; the engine would refuse, or for a chapter start change nothing
+    PREVIEW = { label, then, err: at === 'end' ? 'the story is complete in this save already' : at === 'prologue' ? 'the story is past the prologue already' : `the story is at or past the start of ${c.title} already`,
+      note: (at === 'end' ? '' : at === 'prologue' ? 'This preset is for a save made during the prologue: start a new game, let the game autosave, and open that save.'
+        : 'Going back is in the Missions tab: <b>Go back to the start</b> on a chapter (not checked in game yet).') + (then.length ? ' The rest of the preset can be applied on its own.' : '') };
+    renderTabs(); $('skipbox')?.scrollIntoView({ block: 'nearest' }); return;
+  }
+  if (at === 'end') return previewSkip(label, (G, t, o) => StorySkip.skip(G, t, 'end', o), false, null, then,
+    `<p><b>This preset as a whole is not checked in game yet.</b> Its parts are, one by one: a skip to the end of the story, money set, collectibles found. ${esc(NOT_100)}</p>`);
+  previewSkip(label, (G, t, o) => StorySkip.skip(G, t, 'chapter ' + c.n, o), true, at === 'prologue' ? null : chapterSelf(G, c), then,
+    at === 'prologue' ? `<p><b>Not checked in game yet.</b> A save skipped to right after the prologue${esc(both)} was not loaded in the game. From the game's own autosave during the prologue, the completion records and finished story steps it writes equal those of the game's own autosave after Gone Fishing in the same playthrough; the steps in progress differ.${then.includes('money') ? ' A save from early in the prologue has no cash yet, and the skip does not hand it out, so max money may not apply.' : ''}</p>`
+      : then.length ? `<p><b>A chapter start${esc(both)} is not checked in game yet as one save.</b> Each part is, on its own: a skip to the start of chapters 2 to 5, money set.</p>` : '');
 }
 function setExpert(on) { EXPERT = on; TAB = 0; try { localStorage.setItem('gta6edit.expert', on ? '1' : '0'); } catch { } renderTabs(); refreshDirty(); }
 function renderSettings(pane, r) {
@@ -1001,11 +1051,12 @@ function storyWhere(G, S, rows) {   // the chapter from the game's own markers: 
   const ch = on ? on.n : Math.min(5, 1 + Math.max(0, ...C.filter(c => has(c.completeToken)).map(c => c.n)));
   return { ch, text: C[ch - 1].title + '.' + then };
 }
-// run(G, texts, opts) with the options as they are at click time (outcome, removing records ahead of the story)
-function previewSkip(label, run, chapterStart, self) {
+// run(G, texts, opts) with the options as they are at click time (outcome, removing records ahead of the story); a preset adds
+// then (recipe ids run after the skip, inside its Undo) and tested (its how-far-tested note)
+function previewSkip(label, run, chapterStart, self, then, tested) {
   const G = skipG(), texts = storyTexts(), base = Object.values(StorySkip.BLOCK).map(h => texts[h]);
-  try { const r = run(G, texts, { ending: ENDING, dropAhead: DROP }); const after = { ...texts, ...r.texts }; PREVIEW = { label, run, chapterStart, self, r, base, rows: flowRows(G, after), S: StorySkip.read(G, after) }; }
-  catch (e) { PREVIEW = { label, err: e.message }; console.warn(e); }
+  try { const r = run(G, texts, { ending: ENDING, dropAhead: DROP }); const after = { ...texts, ...r.texts }; PREVIEW = { label, run, chapterStart, self, then, tested, r, base, rows: flowRows(G, after), S: StorySkip.read(G, after) }; }
+  catch (e) { PREVIEW = { label, then, err: e.message }; console.warn(e); }
   renderTabs(); $('skipbox')?.scrollIntoView({ block: 'nearest' });
 }
 function applySkip() {
@@ -1018,6 +1069,11 @@ function applySkip() {
     const ki = blockIndex('Inventory_2'); if (UNDO.texts[ki] === undefined) UNDO.texts[ki] = STORY.docs[ki].result();
     setCash(give, String(Math.min(CAPS[give.label] ?? Infinity, Number(give.doc.literal(give.n)) + P.r.report.cash))); UNDO.cash = [CASH_WHO[give.label], P.r.report.cash];
   }
+  let rec = null;
+  if (P.then && P.then.length) {   // a preset's quick changes: every block they change joins the skip's Undo, as it was before the skip
+    const pre = STORY.docs.map(d => d.result()); rec = runRecipes(P.then);
+    STORY.docs.forEach((d, k) => { if (UNDO.texts[k] === undefined && d.result() !== pre[k]) UNDO.texts[k] = pre[k]; });
+  }
   for (const k of Object.keys(UNDO.texts)) UNDO.after[k] = STORY.docs[k].result();
   const R = P.r.report;
   if (R.completionsAdded.length || R.completionsRemoved.length) {   // the header as the game's autosave would write it: %, label, load-menu word
@@ -1025,8 +1081,15 @@ function applySkip() {
     STORY.c.newMenuWord = StorySkip.menuWord(skipG(), STORY.c.newMenuWord ?? new DataView(STORY.c.b0.buffer, STORY.c.b0.byteOffset).getUint32(0x154, true), R).word;
   }
   UNDO.pctAfter = STORY.c.newCompletion; UNDO.labelAfter = STORY.c.newLabel; UNDO.wordAfter = STORY.c.newMenuWord;
-  renderConts(); renderTabs(); refreshDirty(); status(`Done: ${P.label}. Download the edited save to keep it.`, 'ok');
+  renderConts(); renderTabs(); refreshDirty(); status(`Done: ${P.label}.${rec ? recipeStatus(rec) : ''} Download the edited save to keep it.`, 'ok');
 }
+const recipeStatus = (rec, skipped) => (rec.done.length ? ' ' + cap(rec.done.join('; ')) + '.' : '')
+  + (rec.failed.length || skipped ? ` Not applied: ${[skipped, ...rec.failed].filter(Boolean).join('; ')}.` : '');
+function applyRest(P) {   // a preset whose story part cannot be done here: its quick changes alone, and the status says what did not apply
+  PREVIEW = null; const rec = runRecipes(P.then); renderTabs(); refreshDirty();
+  status(recipeStatus(rec, `the story skip (${plainErr(P.err)})`).trim() + (rec.done.length ? ' Download the edited save to keep it.' : ''), rec.done.length ? 'ok' : 'bad');
+}
+const plainErr = e => EXPERT ? e : e.replace(/ ?\(?\b[0-9a-f]{8}\b\)?/gi, '');   // simple mode shows no node ids
 function undoSkip() {   // only while the save is as the skip left it: undoing over a later edit would drop that edit silently
   if (Object.entries(UNDO.after).some(([k, t]) => STORY.docs[k].result() !== t) || STORY.c.newCompletion !== UNDO.pctAfter || STORY.c.newLabel !== UNDO.labelAfter || STORY.c.newMenuWord !== UNDO.wordAfter) {
     UNDO = null; renderTabs(); status('The save changed after the skip, so it cannot be undone here: reopen the save to start over.', 'bad'); return;
@@ -1047,7 +1110,9 @@ const SELF_NOTE = t => `<p><b>${esc(t)} starts by itself.</b> It has no intro: t
 function skipBox(G, P) {
   const b = el('div', 'panel skip'); b.id = 'skipbox';
   const cancel = button('Cancel', '', () => { PREVIEW = null; renderTabs(); });
-  if (P.err) { b.innerHTML = `<h3>${esc(P.label)}</h3><p class="bad">This cannot be done from this save: ${esc(EXPERT ? P.err : P.err.replace(/ ?\(?\b[0-9a-f]{8}\b\)?/gi, ''))}.</p><p class="note">Nothing was changed. ${/^Go back/.test(P.label) ? 'Going back replays the story from a new game, and it reaches this mission only by a way the replay cannot take (a branch decided by play). Go back to the mission before it, or to the start of its chapter.' : 'Some missions belong to a branch this save did not take, or wait for something the story skip cannot decide (a choice, or game state outside the story flow).'}</p>`; b.append(cancel); return b; }
+  if (P.err) { b.innerHTML = `<h3>${esc(P.label)}</h3><p class="bad">This cannot be done from this save: ${esc(plainErr(P.err))}.</p><p class="note">Nothing was changed. ${P.note ? P.note : /^Go back/.test(P.label) ? 'Going back replays the story from a new game, and it reaches this mission only by a way the replay cannot take (a branch decided by play). Go back to the mission before it, or to the start of its chapter.' : 'Some missions belong to a branch this save did not take, or wait for something the story skip cannot decide (a choice, or game state outside the story flow).'}</p>`;
+    if (P.then && P.then.length) b.append(button(`Apply ${recipeNames(P.then)} only`, 'primary', () => applyRest(P)), ' ');
+    b.append(cancel); return b; }
   const R = P.r.report, name = h => { const m = G.byNode.get(parseInt(h, 16)); return (m ? mTitle(m) : 'a story step') + (EXPERT ? ` (${h}:${R.passes.find(q => q.node === h).code})` : ''); };
   const offer = P.rows.filter(r => r.state === 'on offer'), named = offer.filter(r => !untitled(r.m)).map(r => mTitle(r.m));
   const n = R.passes.length, changed = Object.keys(P.r.texts).length, recName = c => mTitle(G.missions.find(m => m.name === c) || { title: c, kind: '' }) + (EXPERT ? ` (${c})` : '');
@@ -1059,10 +1124,12 @@ function skipBox(G, P) {
       : `<p>${n} mission result${n === 1 ? '' : 's'} will be delivered, in story order. Afterwards: ${esc(storyWhere(G, P.S, P.rows).text)}</p>`
       + `<p>On offer then: ${esc(named.join(', ') || 'no named mission')}${offer.length > named.length ? ` and ${offer.length - named.length} unnamed` : ''}.</p>`
       + `<details${n <= 12 ? ' open' : ''}><summary>The ${n} mission${n === 1 ? '' : 's'} passed</summary><ol>${R.passes.map(q => `<li>${esc(name(q.node))}</li>`).join('')}</ol></details>`
-      + `<p class="note">Completion records +${R.completionsAdded.length}${R.completionsRemoved.length ? ` −${R.completionsRemoved.length}` : ''}${R.completionsAdded.length || R.completionsRemoved.length ? `, completion ${R.storyPct.toFixed(2)}%.${esc(menu)}` : '.'} Story steps in progress ${R.active[0]} → ${R.active[1]}, finished ${R.finished[0]} → ${R.finished[1]}. ${R.pushes.length} world events (timers, calls, texts, places) moved on the way.</p>`
+      + `<p class="note">Completion records +${R.completionsAdded.length}${R.completionsRemoved.length ? ` −${R.completionsRemoved.length}` : ''}${R.completionsAdded.length || R.completionsRemoved.length ? `, story completion ${R.storyPct.toFixed(2)}%.${esc(menu)}` : '.'} Story steps in progress ${R.active[0]} → ${R.active[1]}, finished ${R.finished[0]} → ${R.finished[1]}. ${R.pushes.length} world events (timers, calls, texts, places) moved on the way.</p>`
+      + (P.then && P.then.length ? `<p>Then, on Apply: ${esc(recipeNames(P.then))}, as the quick changes do. Undo takes the skip and these back together.</p>` : '')
+      + (P.tested ? `<div class="warn">${P.tested}</div>` : '')
       + (R.rewind ? `<div class="warn">${REWIND_NOTE}</div>` : '') + (P.self && !R.rewind ? `<div class="warn self">${SELF_NOTE(mTitle(P.self))}</div>` : '') + `<div class="warn">${SKIP_LIMITS}</div>`);
   if (P.self && !R.rewind && !/past it/.test(P.label)) {   // the same skip, then the mission's own result: the save stops after it
-    const past = button(`Skip past ${mTitle(P.self)} instead`, 's', () => previewSkip(`${P.label}, past ${mTitle(P.self)} (it starts by itself)`, (G, t, o) => StorySkip.skip(G, t, P.self.node, { ...o, passTarget: true }), false, null));
+    const past = button(`Skip past ${mTitle(P.self)} instead`, 's', () => previewSkip(`${P.label}, past ${mTitle(P.self)} (it starts by itself)`, (G, t, o) => StorySkip.skip(G, t, P.self.node, { ...o, passTarget: true }), false, null, P.then, P.tested));
     b.querySelector('.warn.self').append(past);
   }
   if (R.cash > 0 && !R.rewind) {   // award cash on the way (storyflow.json awards): to whom, the game's data rarely says
@@ -1074,7 +1141,7 @@ function skipBox(G, P) {
   }
   if (R.aheadRecords.length) {   // D3: records added by hand ahead of the story; removing the ones still ahead is the default
     const lab = el('label', 'note'), cb = el('input'); cb.type = 'checkbox'; cb.checked = DROP; cb.id = 'dropahead';
-    cb.onchange = () => { DROP = cb.checked; previewSkip(P.label, P.run, P.chapterStart); };
+    cb.onchange = () => { DROP = cb.checked; previewSkip(P.label, P.run, P.chapterStart, P.self, P.then, P.tested); };
     lab.append(cb, ` ${R.aheadRecords.length} completion record${R.aheadRecords.length === 1 ? ' in this save was' : 's in this save were'} added by hand, ahead of the story. Remove the ones the story still has not reached after this skip`
       + (DROP ? ` (${R.completionsRemoved.length} of them).` : '.'));
     const p = el('p'); p.append(lab); b.insertBefore(p, b.querySelector('details') || null);
@@ -1570,7 +1637,7 @@ function changeGroups() {
       if (!d.dirty) return;
       const block = r.c.jsav ? (nameOf(hx(r.c.jsav.entries[k].hash)) || '#' + hx(r.c.jsav.entries[k].hash)) : 'Settings', res = d.result(), diffs = [];
       try { diffDoc(parseSpans(d.orig), d.orig, parseSpans(res), res, [], diffs); } catch (e) { diffs.push({ path: [], list: 'changed' }); }
-      const leafUndo = d.text === d.orig;   // only plain value edits can be undone one by one; a list change undoes the block
+      const leafUndo = d.text === d.orig && !(r === STORY && UNDO && UNDO.after[k] !== undefined);   // only plain value edits can be undone one by one (not ones a skip's Undo holds); a list change undoes the block
       const words = FRIENDLY.get(d);
       const sub = diffs.map(x => ({ text: `${esc((x.node && words && words.get(x.node.s)) || pathText(x.path, block) || block)}: ` + (x.list ? esc(x.list) : `<span class="from">${esc(short(x.from))}</span> → ${esc(short(x.to))}`),
         undo: leafUndo && x.node && d.edits.has(x.node.s) ? () => d.set(x.node, d.original(x.node)) : null }));
