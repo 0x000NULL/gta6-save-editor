@@ -4,10 +4,9 @@ Everything game-derived here belongs to one build (`gamebuild.py`: build 1.0.2.1
 address the native tools call). A new build breaks the page in three places: the save signing (the tag check fails),
 the AES decryption (the story save does not open), and the save schema (blocks or fields change). This is the order
 to redo things in. Each step says what it needs: **exe** (the new `game_scarlett_master.exe` only), **rpf** (an
-extract of the new game archives made with vicerpf) or **live** (the new game running, on copies of saves, with
-a go-ahead to launch it).
+extract of the new game archives made with vicerpf) or **live** (the new game running, on copies of saves).
 
-Paths: REPO = this folder, SP = `H:/GTA6/research-scratch` (see README "Building").
+Paths: REPO = this folder, SP = `H:/GTA6/research-scratch` (see [docs/BUILDING.md](docs/BUILDING.md)).
 
 1. **Check what changed.** `python gamebuild.py` with `GTA6_EXE` set to the new exe prints FAIL when its sha256
    differs. Open a save the new build wrote in the live page: the build check banner lists the values that differ
@@ -24,15 +23,14 @@ Paths: REPO = this folder, SP = `H:/GTA6/research-scratch` (see README "Building
    → `ctx-story.bin`; then `python mkaes.py` → `aesdata.json`. The real check is opening a save of the new build in
    the page (or `node coretest.js <saves>`). (`python wbaes.py` and `python native.py` have self-checks too, but
    their inputs, a keystream dump and a finalize-time context of the first trace, were not kept.)
-5. **Save schema (live).** README "Schema and names": `schema/schema.py <pid> <base>` → `schema-run.json` +
+5. **Save schema (live).** [docs/SCHEMA.md](docs/SCHEMA.md): `schema/schema.py <pid> <base>` → `schema-run.json` +
    `image-run.bin`, `schema/match.py` → `blockstruct.json`, `schema/mkschema.py` (set its `BASE` to the module base
    of that run) → `editor-schema.json`; `schema/targets.py` + `schema/harvest.py` → `names-certain.json`.
-6. **Names (exe).** `names/exetok.py` and the `names/brute*.py` scripts → `names-guess.json` (README "Schema and
-   names"). Only needed for new fields.
+6. **Names (exe).** `names/exetok.py` and the `names/brute*.py` scripts → `names-guess.json` ([docs/SCHEMA.md](docs/SCHEMA.md)). Only needed for new fields.
 7. **Game text and lists (rpf).** Extract the new `data.rpf` text table and data files with vicerpf, then:
    `names/mkmissions.py` → `missiontext.json`, `names/mkitems.py` → `itemnames.json`,
    `names/mkcollectibles.py` → `collectibles.json`, `schema/vehparts.py` → `vehparts.json`
-   (README "Inputs that are never committed" gives each input file; vehparts.py takes the paint research folder too).
+   ([docs/BUILDING.md](docs/BUILDING.md#inputs-that-are-never-committed) gives each input file; vehparts.py takes the paint research folder too).
    `names/texttab.py` hard-codes string offsets: check its self-check first. The unlock list (`names/mkunlocks.py`)
    and the research in `H:/GTA6/research-scratch/wf2` (launch table, awards, unlock catalog, paint chain; see
    `research/pso/findings/wf2.md`) read the game's data files: redo them from the new archives.
@@ -44,4 +42,4 @@ Paths: REPO = this folder, SP = `H:/GTA6/research-scratch` (see README "Building
    `node test/mkskip.js --selftest` tell.
 9. **Build and test.** `node test/all.js` (builds the page, runs every test and the game's own load checks on every
    output). All ok, then a save from the new build edited, loaded in the game (live, on a copy) before a deploy.
-10. **Ship.** Deploy per README "Deploying", and say on the page which build it is for.
+10. **Ship.** Deploy per "Deploying" in [docs/BUILDING.md](docs/BUILDING.md), and say on the page which build it is for.

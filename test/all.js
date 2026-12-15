@@ -1,6 +1,6 @@
 // node test/all.js [--quick]: builds the page and runs every test, one ok / FAIL / skipped line each; exit 1 on any FAIL.
 // Run it from the repo root before every deploy. --quick leaves out wbtest (about 2.5 minutes).
-// Save folders: env LF, REAL and PRO (a save made during the prologue; defaults as in README "Building"), research data: env SP.
+// Save folders: env LF, REAL and PRO (a save made during the prologue; defaults as in docs/BUILDING.md), research data: env SP.
 const { spawnSync } = require('child_process'), fs = require('fs');
 const LF = process.env.LF || 'H:/GTA6/research-scratch/eg/editor/saves/0009000000000001/00000000-0000-0000-0000-00007952987a';
 const REAL = process.env.REAL || 'H:/GTA6/save-backups/real-saves-20261203-before-endgame/0009000000000001/00000000-0000-0000-0000-00007952987a';
