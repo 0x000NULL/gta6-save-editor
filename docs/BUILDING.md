@@ -87,8 +87,8 @@ the build of commit a019ede), 2026-12-03 09:21 (five help texts and one source c
 behaviour: seven lines; the build of commit da6c795), 2026-12-07 10:01 (larp, and the padding at the end of the
 story text), 2026-12-10 (the list of changes, the backup, the build check, write back, going back, quick changes,
 self-starting missions, award cash, paint names) and 2026-12-13 (38 more mission titles, from the offer definitions;
-the page differs from the one before in those 38 titles only), then the presets and the no-cash-items note. The live
-page is `build/editor.html` of commit db3e345: 2,956,091 bytes, sha256 0be103f0…5fb95.
+the page differs from the one before in those 38 titles only), then the presets and the no-cash-items note, and 2026-12-15 (VODKA, its backup folders left out, PlayStation save
+images named). The live page is `build/editor.html` of commit 024388e: 2,957,216 bytes, sha256 90976a0e…0fb279.
 
 ## Inputs that are never committed
 
