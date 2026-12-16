@@ -1,22 +1,26 @@
 # Building
 
-Windows, Python 3.13 with `capstone` (and `unicorn` for `emu`-style experiments),
+You need Windows, Python 3.13 with `capstone` (and `unicorn` for `emu`-style experiments),
 Node 24 for the tests, and the game dump at
-`H:\GTA6\GTA6.Xbox.v1.0.2.1\game_scarlett_master.exe` (the path is in `native.py`,
-`wbaes.py`, `reach.py`).
+`H:\GTA6\GTA6.Xbox.v1.0.2.1\game_scarlett_master.exe`. The path is in `native.py`,
+`wbaes.py` and `reach.py`.
 
-SP, the research scratch folder, is `H:/GTA6/research-scratch`: a copy (2026-12-03) of the folder the story
-flow was decoded in. The research notes' "SP", "the scratch folder" and "the research scratch folder" mean it. It holds
-`a47.json` (the flow graph), `dada.json`, `m52.json`, `alltext.pkl`, `flow/` (save dumps), `wf1/` (workflow results,
-verdicts, script listings), `re-vm/` (script VM listings and tools), `re-flow/`, `eg/` and `eg2/` (the editor rounds;
-`eg/editor/saves/...` is the Lab Fees test save, SARC0015 v92), `lt/` (live-test outputs, logs, screenshots, heap
-snapshots), `stall/`, `review3/`, the vicerpf extracts `rpf-story000_script/`, `rpf-script/`, `rpf-common/`,
-`rpf-data/`, and three assets of story000.rpf under `rpf-story000/story000.rpf/` (`98b264c880a63667.rpf` the flow
-graph archive, `4eb207b7227d3a40.zmt`, `f79fe4b91a3cb06a.zmt`). Not in it, to be extracted again with vicerpf from
-the game files when needed: the full story000.rpf (25 GB), `rpf-packs`, `rpf-core_restofworld`,
-`rpf-core_restofworld001`, `rpf-story000_restofworld`. Not copied either: the Python venv and a third-party ScriptHook
-clone. The scripts in `research/pso` and `test/` default to SP or take it as an argument or as the environment
-variable `SP`.
+SP, the research scratch folder, is `H:/GTA6/research-scratch`. It's a copy (2026-12-03) of the folder I decoded the
+story flow in. The research notes' "SP", "the scratch folder" and "the research scratch folder" all mean it. It holds:
+
+- `a47.json` (the flow graph), `dada.json`, `m52.json`, `alltext.pkl`
+- `flow/` (save dumps), `wf1/` (workflow results, verdicts, script listings), `re-vm/` (script VM listings and
+  tools), `re-flow/`
+- `eg/` and `eg2/` (the editor rounds; `eg/editor/saves/...` is the Lab Fees test save, SARC0015 v92)
+- `lt/` (live-test outputs, logs, screenshots, heap snapshots), `stall/`, `review3/`
+- the vicerpf extracts `rpf-story000_script/`, `rpf-script/`, `rpf-common/`, `rpf-data/`
+- three assets of story000.rpf under `rpf-story000/story000.rpf/`: `98b264c880a63667.rpf` (the flow graph
+  archive), `4eb207b7227d3a40.zmt` and `f79fe4b91a3cb06a.zmt`
+
+These aren't in it, so extract them again with vicerpf from the game files when you need them: the full
+story000.rpf (25 GB), `rpf-packs`, `rpf-core_restofworld`, `rpf-core_restofworld001`, `rpf-story000_restofworld`.
+The Python venv and a third-party ScriptHook clone weren't copied either. The scripts in `research/pso` and `test/`
+default to SP. They also take it as an argument or as the environment variable `SP`.
 
     python gamebuild.py     # checks the exe is the build gamebuild.py describes (every address the tools use is there)
     python mksnap.py        # runs the signer natively + in the Python interpreter -> wbsnap.json (~5 min)
@@ -33,10 +37,13 @@ variable `SP`.
                             # one ok / FAIL / skipped line each, exit 1 on a FAIL. Run it before every deploy
                             # (--quick leaves out wbtest, ~2.5 min)
 
-For a new game build, see [UPDATING.md](../UPDATING.md) (what to redo, in order, and what each step needs).
+For a new game build, see [UPDATING.md](../UPDATING.md). It says what to redo, in order, and what each step needs.
 
-Tests, with three saves dirs that hold what they need (the Lab Fees test saves, the real saves as they were
-before the end-of-story tests, and larp's own "(Autosave) Prologue" of 2026-12-07, a save made during the prologue):
+The tests use three saves dirs that hold what they need:
+
+- the Lab Fees test saves
+- the real saves as they were before the end-of-story tests
+- larp's own "(Autosave) Prologue" of 2026-12-07, a save made during the prologue
 
     LF=H:/GTA6/research-scratch/eg/editor/saves/0009000000000001/00000000-0000-0000-0000-00007952987a
     REAL=H:/GTA6/save-backups/real-saves-20261203-before-endgame/0009000000000001/00000000-0000-0000-0000-00007952987a
@@ -54,7 +61,7 @@ before the end-of-story tests, and larp's own "(Autosave) Prologue" of 2026-12-0
     python -I gamecheck.py test/out-story-skip-0 test/out-story-skip-1  # the same on the e2e story skip's output
     python -I gamecheck.py test/out-story-preset-0 test/out-story-preset-1   # and on -preset-ch-*, -preset-prologue-*
 
-The saves dir holds one folder per container, as VIctory and larp keep them: `SARC00NN~<16 hex>/vN/{0,1,manifest}`,
+The saves dir holds one folder per container, the way VIctory and larp keep them: `SARC00NN~<16 hex>/vN/{0,1,manifest}`,
 `Player~…/vN/…` and `SettingsProfileSettings~…/vN/…`.
 
 Story skip (`storyskip.js`, data `storyflow.json`):
@@ -70,29 +77,40 @@ Story skip (`storyskip.js`, data `storyflow.json`):
         [--slot SARC00NN] [--label TEXT] [--ending A|B] [--pass] [--no-epilogue] [--drop-ahead]
         # target: content node hex, mission id, 'chapter N' or 'end'; writes only under skip-candidates
 
-`storyflow_build.py` reads from SP `a47.json`, `wf1/branch/props.json` and `guidinfo.json`,
-`wf1/structure/store2.json`, `wf1/ch2entry/completion_filter.json`, `alltext.pkl`, `eg/fullchain/chain_ch2_end.json`,
-`wf1/assets/other/87b4d574e51be485.json` (the offer definitions: the titles of 38 missions whose name has no text);
-from the repo `research/pso/flowfacts.json`, `fullchain.json`, `storydeps.json`, `missiontext.json`,
-`missionorder.txt`.
+`storyflow_build.py` reads these from SP: `a47.json`, `wf1/branch/props.json` and `guidinfo.json`,
+`wf1/structure/store2.json`, `wf1/ch2entry/completion_filter.json`, `alltext.pkl`, `eg/fullchain/chain_ch2_end.json`
+and `wf1/assets/other/87b4d574e51be485.json`. That last one is the offer definitions, with the titles of 38 missions
+whose name has no text. From the repo it reads `research/pso/flowfacts.json`, `fullchain.json`, `storydeps.json`,
+`missiontext.json` and `missionorder.txt`.
+
 `test/skiptest.js` reads SP (`eg/editor/saves`, `lt/v94`, `eg/savetruth/listings.json`),
 `H:/GTA6/save-backups/tests-20261202` (keep-* and cand-*-autosave-*), `skip-candidates/_prev-before-engine-fix`,
-`ch2-candidates/play`, the real saves backup above and `H:/GTA6/save-backups/{chapter1,openworld}-2026-11-30`;
-`test/flowdiff.js --selftest` reads SP (`newzip/`, `e2e-saves/`, the Lab Fees save) and
+`ch2-candidates/play`, the real saves backup above and `H:/GTA6/save-backups/{chapter1,openworld}-2026-11-30`.
+
+`test/flowdiff.js --selftest` reads SP (`newzip/`, `e2e-saves/`, the Lab Fees save),
 `H:/GTA6/save-backups/{chapter1,openworld}-2026-11-30` and `test-slots`.
 
-Deploying: copy `build/editor.html` to `projects.ethanaldrich.net/site/gta6-save-editor/` and deploy that folder with
-the steps in that repo's README ("GTA VI save editor"). Deployed 2026-11-30 (first), 2026-12-03 07:10 (Missions tab and story skip,
-the build of commit a019ede), 2026-12-03 09:21 (five help texts and one source comment corrected, no change in
-behaviour: seven lines; the build of commit da6c795), 2026-12-07 10:01 (larp, and the padding at the end of the
-story text), 2026-12-10 (the list of changes, the backup, the build check, write back, going back, quick changes,
-self-starting missions, award cash, paint names) and 2026-12-13 (38 more mission titles, from the offer definitions;
-the page differs from the one before in those 38 titles only), then the presets and the no-cash-items note, and 2026-12-15 (VODKA, its backup folders left out, PlayStation save
-images named). The live page is `build/editor.html` of commit 024388e: 2,957,216 bytes, sha256 90976a0e…0fb279.
+To deploy, copy `build/editor.html` to `projects.ethanaldrich.net/site/gta6-save-editor/`. Then deploy that folder
+with the steps in that repo's README ("GTA VI save editor").
+
+Deploys so far:
+
+- 2026-11-30, the first.
+- 2026-12-03 07:10: Missions tab and story skip, the build of commit a019ede.
+- 2026-12-03 09:21: five help texts and one source comment corrected, no change in behaviour. Seven lines; the build
+  of commit da6c795.
+- 2026-12-07 10:01: larp, and the padding at the end of the story text.
+- 2026-12-10: the list of changes, the backup, the build check, write back, going back, quick changes, self-starting
+  missions, award cash, paint names.
+- 2026-12-13: 38 more mission titles, from the offer definitions. The page differs from the one before in those 38
+  titles only. Then the presets and the no-cash-items note.
+- 2026-12-15: VODKA, its backup folders left out, PlayStation save images named.
+
+The live page is `build/editor.html` of commit 024388e: 2,957,216 bytes, sha256 90976a0e…0fb279.
 
 ## Inputs that are never committed
 
-Game-derived, kept beside the scripts and ignored by git. Back them up.
+These come from the game. They're kept beside the scripts and ignored by git, so back them up.
 
 | File | What | How to remake it |
 |---|---|---|
@@ -121,29 +139,32 @@ Game-derived, kept beside the scripts and ignored by git. Back them up.
 - `signer.py`, `x86i.py`: the native signer and a Python x86-64 interpreter for its code (records pages read).
 - `reach.py`, `mksnap.py`, `jsgen.py`: reachability, snapshot, x86 -> JS compiler.
 - `savecore.tmpl.js`: the format core (AES-CTR, LZ4, JSAV, checksums, zip). `editor.tmpl.html`: the page.
-- `storyskip.js`: the story skip (no Node / DOM): runner_sim + fullchain's goal planner ported to JS, and the save
-  rules of `research/pso/findings/savetruth.md`. `skip(G, texts, target)`, `complete(G, texts, node)`,
+- `storyskip.js`: the story skip (no Node / DOM). It's runner_sim and fullchain's goal planner ported to JS, plus
+  the save rules of `research/pso/findings/savetruth.md`. `skip(G, texts, target)`, `complete(G, texts, node)`,
   `missions(G, texts)`.
-  The page's Missions tab runs it (see [STORY-SKIP.md](STORY-SKIP.md)); `test/mkskip.js` is the command-line twin.
+  The page's Missions tab runs it (see [STORY-SKIP.md](STORY-SKIP.md)). `test/mkskip.js` is the command-line twin.
 - `wbaes.py`, `sha256c.py`, `hdrhash.py`, `lz4b.py`: Python references of each layer.
 - `test/mkskip.js`: the skip from the command line; `test/skiptest.js`: the engine against the game's own saves;
   `test/flowdiff.js`: field-by-field comparison of two story saves (also a module for the other tests);
   `test/e2e.js` (with `test/cdp.js`): drives the built page in headless Chrome; `test/mkch2.js`: the older chapter 2
   candidate builder (writes under `H:/GTA6/save-backups/ch2-candidates`).
 - `research/`: one-off cdb traces and helpers from the reverse engineering. The cdb command files (`on-*.txt`) still
-  write to the old temporary folder; edit before reuse. Under cdb the game runs at ~3 fps (VIctory's
-  access-violation-based tracking), so attach only around the event and cap breakpoint hits.
-  `research/gamectl.ps1` drives the game by window focus and real key presses; it sends nothing when there is no
-  real foreground window (a remote session with the client away), so use `research/live/gamectl2.ps1` there.
+  write to the old temporary folder, so edit them before reuse. Under cdb the game runs at ~3 fps (VIctory's
+  access-violation-based tracking). So attach only around the event and cap breakpoint hits.
+  `research/gamectl.ps1` drives the game by window focus and real key presses. It sends nothing when there is no
+  real foreground window (a remote session with the client away). Use `research/live/gamectl2.ps1` there.
 - `research/pso/`: the story flow decode. `FLOW.md` is the lab record, `findings/*.md` the per-question write-ups,
   `*.py` the tools (most read SP).
-- `research/live/`: the live-test tools. `livetest.ps1` (begin | use | install | launch | run | log | g | saves |
-  close | end; parks the real saves and never launches on them; always drives the game through `gamectl2.ps1`),
-  `gamectl2.ps1` (launch | shot | keys | state through VIctory's keys file and PrintWindow, no focus needed),
-  `lt_active.py`, `skiploop.ps1` (the Route R driver loop), and in `lt/` `cand.ps1` (load test of one candidate
-  save), `finalseries.ps1` (the series of 2026-12-03), `pageskip.js` (a skip through the built page in headless
-  Chrome, writes the save), `written.js`, `stamp.js` and smaller checks. Their outputs go to `research/live/lt`
-  (git-ignored); the outputs of the 2026-12-02/03 runs are in SP `lt/`. The console lines they send (`flow`,
-  `flow pass`, `flow active`, `flow ctl` and so on) are ViceHook's flow commands, released in ViceHook 0.4.0
-  (2026-12-10; the tests of 2026-12-02/03 ran with a build of its branch). `skiploop.ps1` arms the missions that
-  start by themselves with 0.4.0's `flow arm` instead of a burst of `flow pass` lines.
+- `research/live/`: the live-test tools.
+  - `livetest.ps1` (begin | use | install | launch | run | log | g | saves | close | end). It parks the real saves
+    and never launches on them. It always drives the game through `gamectl2.ps1`.
+  - `gamectl2.ps1` (launch | shot | keys | state through VIctory's keys file and PrintWindow, no focus needed).
+  - `lt_active.py`, and `skiploop.ps1` (the Route R driver loop).
+  - in `lt/`: `cand.ps1` (load test of one candidate save), `finalseries.ps1` (the series of 2026-12-03),
+    `pageskip.js` (a skip through the built page in headless Chrome, writes the save), `written.js`, `stamp.js` and
+    smaller checks.
+
+  Their outputs go to `research/live/lt` (git-ignored). The outputs of the 2026-12-02/03 runs are in SP `lt/`. The
+  console lines they send (`flow`, `flow pass`, `flow active`, `flow ctl` and so on) are ViceHook's flow commands.
+  They were released in ViceHook 0.4.0 (2026-12-10); the tests of 2026-12-02/03 ran with a build of its branch.
+  `skiploop.ps1` arms the missions that start by themselves with 0.4.0's `flow arm`, not a burst of `flow pass` lines.

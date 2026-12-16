@@ -1,52 +1,52 @@
 # gta6-save-editor
 
-This repo builds `editor.html`, a save editor for GTA VI that runs in the browser. It's for the saves that larp, VODKA
-and VIctory write (title build v1.0.2.1). The live page is at
+This repo builds `editor.html`, a save editor for GTA VI that runs in the browser. It's for the story saves of
+title build v1.0.2.1 on Xbox Series. The live page is at
 https://projects.ethanaldrich.net/gta6-save-editor/editor.html.
 
-You open your save, change what you want, and download a new one that the game loads. It runs entirely in your
-browser, and nothing you open in it gets uploaded.
+You open your save, change what you want, and download a new one the game loads. It runs in your browser. Nothing you
+open in it gets uploaded.
 
-It's MIT licensed (see [LICENSE](LICENSE)). The game-derived inputs (the `*.json` and `*.bin` files the build reads)
+It's MIT licensed (see [LICENSE](LICENSE)). The inputs the build reads from the game (the `*.json` and `*.bin` files)
 aren't committed.
 
-The save format is written up in
-[`FORMAT.txt`](https://projects.ethanaldrich.net/gta6-save-editor/FORMAT.txt) on the project page, and there's a
-longer version on my blog: [Reverse-engineering GTA VI's save files](https://ethanaldrich.org/blog/gta6-save-format).
+[`FORMAT.txt`](https://projects.ethanaldrich.net/gta6-save-editor/FORMAT.txt) on the project page has the save
+format. There's a longer write-up on my blog:
+[Reverse-engineering GTA VI's save files](https://ethanaldrich.org/blog/gta6-save-format).
 
 ## Using it
 
-- With VIctory, F1 EXPORT SAVE makes a zip. Open that zip in the page, make your changes, download, and bring it back
-  in with F1 IMPORT SAVE.
-- larp doesn't have an export or import menu. Open the `saves` folder (`Larp\data\7952987A\saves`), and unzip the
-  download into the folder that holds `saves`, with the game closed.
-- VODKA works the same way as larp. Its `saves` folder is in `%LOCALAPPDATA%\larp\data\7952987A`, or in
-  `data\7952987A` beside `vodka.exe` for a portable install.
-- In Chrome and Edge you can also use "Open saves folder to write back", which writes the edited files over the ones
+- With VIctory, F1 EXPORT SAVE makes a zip. Open that zip in the page, make your changes and download. Then bring
+  it back in with F1 IMPORT SAVE.
+- larp doesn't have an export or import menu. Open the `saves` folder (`Larp\data\7952987A\saves`). Close the game,
+  then unzip the download into the folder that holds `saves`.
+- VODKA works the same way as larp. Its `saves` folder is in `%LOCALAPPDATA%\larp\data\7952987A`. For a portable
+  install it's in `data\7952987A` beside `vodka.exe`.
+- In Chrome and Edge you can also use "Open saves folder to write back". It writes the edited files over the ones
   you opened.
 
 PlayStation saves (`sdimg_…` files) can't be opened. They're encrypted with the console's own key.
 
-Before it writes anything, the page lists every change. The first download also downloads a backup of the save
-exactly as you opened it.
+Before it writes anything, the page lists every change. The first download also gives you a backup of the save as
+you opened it.
 
 ## What it can change
 
-Any field in the story, player and settings containers. The story save's 82 blocks are all named, and the tabs group
-them: characters, stats, inventory, money, vehicles, story, collectables, unlocks and phone.
+It can change any field in the story, player and settings containers. The story save's 82 blocks are all named. The
+tabs group them: characters, stats, inventory, money, vehicles, story, collectables, unlocks and phone.
 
 There are also quick changes and presets:
 
-- max money ($20,000 each for Jason and Lucia, which is the most the cash slot holds)
+- max money ($20,000 each for Jason and Lucia, the most the cash slot holds)
 - all collectibles
 - everything unlocked (818 items; this one hasn't been checked in game)
 - story presets: right after the prologue, the start of chapters 2 to 5, or story complete
 
-The Missions tab lists the story's missions. It can skip the story forward to any of them, complete a mission that's
-on offer, or go back. A skip doesn't give you what the skipped missions' own scripts hand out, like items, vehicles
-and unlocks.
+The Missions tab lists the story's missions. It can skip the story forward to any of them. It can also complete a
+mission that's on offer, or go back. A skip doesn't give you what the skipped missions' own scripts hand out, like
+items, vehicles and unlocks.
 
-There's more in [docs/PAGE.md](docs/PAGE.md) about the page and in [docs/STORY-SKIP.md](docs/STORY-SKIP.md) about the
+[docs/PAGE.md](docs/PAGE.md) has more about the page. [docs/STORY-SKIP.md](docs/STORY-SKIP.md) has more about the
 story skip.
 
 ## What's been tested
@@ -56,15 +56,14 @@ story skip.
 - An edited save loaded in the game under larp on 2026-12-07.
 
 Not tested: playing missions by hand after a skip, the rewards of the skipped missions, and browsers other than
-Chrome. Going back passes its tests but hasn't been loaded in the game yet.
+Chrome. Going back passes its tests, but I haven't loaded it in the game yet.
 
 ## How it works
 
-The story save is encrypted with white-box AES-256-CTR and compressed with LZ4, and inside it is a JSAV/JSON
-document. The page decrypts and decompresses it, edits the document, and rebuilds every size, every checksum and the
-32-byte tag. The tag is computed by the game's own signing routine, compiled to JavaScript (`wbsign.js`). Every field
-is typed from the game's own save schema, so lists can grow and shrink and new entries have the fields the game
-writes.
+The story save is encrypted with white-box AES-256-CTR and compressed with LZ4. Inside it is a JSAV/JSON document.
+The page decrypts and decompresses it and edits the document. Then it rebuilds every size, every checksum and the
+32-byte tag. The tag comes from the game's own signing routine, compiled to JavaScript (`wbsign.js`). Every field is
+typed from the game's own save schema. So lists can grow and shrink, and new entries have the fields the game writes.
 
 [docs/SCHEMA.md](docs/SCHEMA.md) has how the schema and the names were read out of the running game.
 
@@ -85,7 +84,7 @@ Ask in the [Discord server](https://discord.gg/JMUHz5CDF3). If you're pretty sur
 ## Also for GTA VI
 
 - [ViceHook](https://github.com/0x000NULL/vicehook) is a script hook, .asi plugin loader and mod menu (ViceMenu) for
-  GTA VI story mode on Xbox Series, under any Xbox compatibility layer.
+  GTA VI story mode on Xbox Series. It works under any Xbox compatibility layer.
   [Project page](https://projects.ethanaldrich.net/vicehook/)
 - [vicerpf](https://github.com/0x000NULL/vicerpf) is an OpenIV-style tool for GTA VI's RPF9 archives: list, extract,
   search, mount, convert and repack. [Project page](https://projects.ethanaldrich.net/vicerpf/)
