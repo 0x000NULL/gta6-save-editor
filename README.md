@@ -81,6 +81,11 @@ is. [UPDATING.md](UPDATING.md) says what to redo when the game updates.
 Ask in the [Discord server](https://discord.gg/JMUHz5CDF3). If you're pretty sure it's a bug, open an
 [issue](https://github.com/0x000NULL/gta6-save-editor/issues) and keep the backup the page downloaded.
 
+## How it's built
+
+Most of this code is written by an AI coding agent. I set the goals and the rules, write some
+of the code myself and review the rest. I test releases in the game before they ship.
+
 ## Also for GTA VI
 
 - [ViceHook](https://github.com/0x000NULL/vicehook) is a script hook, .asi plugin loader and mod menu (ViceMenu) for
