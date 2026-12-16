@@ -77,6 +77,11 @@ You need Windows, Python 3.13 with `capstone`, Node 24 for the tests, and the ga
 [docs/BUILDING.md](docs/BUILDING.md) has every build step, the inputs that are never committed, and what each file
 is. [UPDATING.md](UPDATING.md) says what to redo when the game updates.
 
+## Help
+
+Ask in the [Discord server](https://discord.gg/JMUHz5CDF3). If you're pretty sure it's a bug, open an
+[issue](https://github.com/0x000NULL/gta6-save-editor/issues) and keep the backup the page downloaded.
+
 ## Also for GTA VI
 
 - [ViceHook](https://github.com/0x000NULL/vicehook) is a script hook, .asi plugin loader and mod menu (ViceMenu) for
