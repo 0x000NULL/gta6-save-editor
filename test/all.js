@@ -1,10 +1,11 @@
 // node test/all.js [--quick]: builds the page and runs every test, one ok / FAIL / skipped line each; exit 1 on any FAIL.
 // Run it from the repo root before every deploy. --quick leaves out wbtest (about 2.5 minutes).
-// Save folders: env LF, REAL and PRO (a save made during the prologue; defaults as in docs/BUILDING.md), research data: env SP.
+// Save folders: env LF, REAL, PRO and VODKA (saves VODKA wrote) (a save made during the prologue; defaults as in docs/BUILDING.md), research data: env SP.
 const { spawnSync } = require('child_process'), fs = require('fs');
 const LF = process.env.LF || 'H:/GTA6/research-scratch/eg/editor/saves/0009000000000001/00000000-0000-0000-0000-00007952987a';
 const REAL = process.env.REAL || 'H:/GTA6/save-backups/real-saves-20261203-before-endgame/0009000000000001/00000000-0000-0000-0000-00007952987a';
 const PRO = process.env.PRO || 'H:/GTA6/save-backups/larp-saves-20261207-before-ch5/saves/0009000000000001/00000000-0000-0000-0000-00007952987a';
+const VODKA = process.env.VODKA || 'H:/GTA6/layers/vodka/home/data/7952987A/saves/0009000000000001/00000000-0000-0000-0000-00007952987a';
 const SP = process.env.SP || 'H:/GTA6/research-scratch';
 const quick = process.argv.includes('--quick');
 const results = [];
@@ -37,6 +38,8 @@ for (const [tag, dir] of [['LF', LF], ['REAL', REAL]]) {
   py(`gamecheck ${tag}: e2e preset chapter 3 + money`, [dir], 'gamecheck.py', 'test/out-story-preset-ch-0', 'test/out-story-preset-ch-1');
   if (tag === 'LF') py('gamecheck LF: e2e preset right after the prologue (from PRO)', [dir, PRO], 'gamecheck.py', 'test/out-story-preset-prologue-0', 'test/out-story-preset-prologue-1');
 }
+node('coretest VODKA: every container round-trips', [VODKA], 'coretest.js', VODKA);
+py('gamecheck VODKA: coretest output', [VODKA], 'gamecheck.py', 'out-story-0', 'out-story-1');
 node('skiptest: engine vs the game\'s own saves', [SP, 'H:/GTA6/save-backups/tests-20261202', 'H:/GTA6/save-backups/chapter1-2026-11-30', 'H:/GTA6/save-backups/openworld-2026-11-30'], 'test/skiptest.js');
 node('rewindtest: going back = the forward skip from a new game', ['H:/GTA6/save-backups/larp-saves-20261207-before-ch5', 'H:/GTA6/save-backups/tests-20261202'], 'test/rewindtest.js');
 py('gamecheck: a rewound save', ['H:/GTA6/save-backups/tests-20261202'], 'gamecheck.py', 'test/out-story-rewind-0', 'test/out-story-rewind-1');

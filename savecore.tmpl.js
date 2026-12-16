@@ -151,6 +151,8 @@ function buildJsav(doc) {
 const KIND = { 1: 'story', 2: 'settings', 3: 'player' };
 const utf16 = (u, a, b) => { let s = ''; for (let i = a; i + 1 < b; i += 2) { const c = u[i] | u[i + 1] << 8; if (!c) break; s += String.fromCharCode(c); } return s; };
 function openContainer(b0, b1) {
+  // A PlayStation save image (sdimg_*) is a Sony PFS image, magic 20130315 at +8, sealed with the console's own key.
+  if (b0.length >= 16 && u32(b0, 8) === 20130315 && !u32(b0, 12)) throw new Error("this is an encrypted PlayStation save image (sdimg_…). It's locked to the console that made it, so it can't be opened here. The editor reads the Xbox build's saves that larp, VODKA and VIctory write");
   if (td.decode(b0.subarray(0, 4)) !== 'ASAV') throw new Error('blob 0 is not an ASAV save');
   if (u32(b0, 0x160) !== asavSum(b0)) throw new Error('blob 0 header checksum does not match');
   if (b1 && (u32(b1, 8) !== joaat(b0) || u32(b1, 0xc) !== headerHash(b1))) throw new Error('blob 1 does not match blob 0');

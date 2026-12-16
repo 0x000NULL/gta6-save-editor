@@ -15,9 +15,19 @@ load checks passed on the rebuilt story save, and it was unzipped and read again
 game under larp the same day. That one was a chapter 5 start made by `test/mkskip.js` from the Lab Fees save, and the
 game then autosaved "Starting From Zero".
 
+VODKA (https://github.com/skuza-oss/vodka) is a fork of larp, and it writes the same containers in the same layout. Its
+data folder is `%LOCALAPPDATA%\larp\data` (the same one larp uses), or `data` beside `vodka.exe` for a portable install,
+so its `saves` folder is in `data\7952987A` there. Its launcher keeps backups beside `saves`, in
+`saves-backup-v1-<time>\saves`. When you open a folder above `saves`, folders below it named `saves-…` are left out, so
+a backup never gets mixed into the live save. A round trip of every container VODKA wrote is part of `node test/all.js`
+(`coretest VODKA`). An edited save hasn't been loaded in the game under VODKA yet.
+
+A PlayStation save (an `sdimg_…` file, a Sony PFS image) is encrypted with the console's own key. The page names it
+as one and can't open it.
+
 In Chrome and Edge, "Open saves folder to write back" opens the folder through the File System Access API. The edited
-files then get written over the opened ones and read back, so there's no unzipping. It works the same for VIctory and
-larp.
+files then get written over the opened ones and read back, so there's no unzipping. It works the same for VIctory, larp
+and VODKA.
 
 ## Before it writes anything
 

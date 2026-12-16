@@ -248,11 +248,16 @@ const files = filesOf(root);
     ok(other.every(x => +x.split(':')[1] > 0), 'settings and player tabs render: ' + other.join(', '));
     const outs = await b.evaluate('(async () => { const o = await buildOutputs(); return [o.settingsOnly.size, o.changed.map(r => r.c.kind)]; })()');
     ok(outs[0] === 3 && outs[1].includes('settings'), 'edited settings rebuild into their own zip ' + JSON.stringify(outs));
-    // larp: a folder opened above saves is cut down to saves/..., a folder below it stays, and the way back names the place
-    const larp = await b.evaluate(`(() => { const m = rootAtSaves(new Map([['7952987A/settings.ini', 1], ['7952987A/saves/u/g/A~0123456789abcdef/v1/0', 2], ['7952987A/temp/x', 3]])),
+    // larp, VODKA: a folder opened above saves is cut down to saves/..., VODKA's saves-backup-* beside it is left out, a folder below
+    // saves stays, and the way back names the place
+    const larp = await b.evaluate(`(() => { const m = rootAtSaves(new Map([['7952987A/settings.ini', 1], ['7952987A/saves/u/g/A~0123456789abcdef/v1/0', 2], ['7952987A/temp/x', 3], ['7952987A/saves-backup-v1-1/saves/u/g/A~0123456789abcdef/v1/0', 4]])),
       d = new Map([['g/A~0123456789abcdef/v1/0', 1]]); return [[...m.keys()].join(), rootAtSaves(d) === d, unzipInto(), $('steps').textContent]; })()`);
-    ok(larp[0] === 'saves/u/g/A~0123456789abcdef/v1/0' && larp[1] && larp[2].includes('Larp\\data\\7952987A') && /larp: with the game closed, unzip/.test(larp[3]),
-      'larp: an opened folder is rooted at saves and the way back is to unzip into ' + larp[2]);
+    ok(larp[0] === 'saves/u/g/A~0123456789abcdef/v1/0' && larp[1] && larp[2].includes('Larp\\data\\7952987A') && larp[2].includes('vodka.exe') && /larp, VODKA: with the game closed, unzip/.test(larp[3]),
+      'larp, VODKA: an opened folder is rooted at saves, backups left out, and the way back is to unzip into ' + larp[2]);
+    // a PlayStation save image (Sony PFS, magic 20130315 at +8) is named as one, not as a damaged save
+    const pfs = new Uint8Array(0x200); pfs[0] = 2; pfs.set([0x0b, 0x2a, 0x33, 0x01], 8);
+    let pfsErr = ''; try { C.openContainer(pfs, null); } catch (e) { pfsErr = e.message; }
+    ok(/encrypted PlayStation save image/.test(pfsErr), 'a PlayStation save image is named: ' + pfsErr);
     const want = await b.evaluate('Object.fromEntries(STORY.docs.map((d, k) => [k, d.dirty ? d.result() : null]).filter(x => x[1]))');
     ok(Object.keys(want).length >= 3, 'blocks changed: ' + Object.keys(want).join(','));
     for (const t of Object.values(want)) JSON.parse(t);

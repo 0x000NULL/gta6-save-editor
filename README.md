@@ -1,7 +1,7 @@
 # gta6-save-editor
 
-This repo builds `editor.html`, a save editor for GTA VI that runs in the browser. It's for the saves that larp and
-VIctory write (title build v1.0.2.1). The live page is at
+This repo builds `editor.html`, a save editor for GTA VI that runs in the browser. It's for the saves that larp, VODKA
+and VIctory write (title build v1.0.2.1). The live page is at
 https://projects.ethanaldrich.net/gta6-save-editor/editor.html.
 
 You open your save, change what you want, and download a new one that the game loads. It runs entirely in your
@@ -20,8 +20,12 @@ longer version on my blog: [Reverse-engineering GTA VI's save files](https://eth
   in with F1 IMPORT SAVE.
 - larp doesn't have an export or import menu. Open the `saves` folder (`Larp\data\7952987A\saves`), and unzip the
   download into the folder that holds `saves`, with the game closed.
+- VODKA works the same way as larp. Its `saves` folder is in `%LOCALAPPDATA%\larp\data\7952987A`, or in
+  `data\7952987A` beside `vodka.exe` for a portable install.
 - In Chrome and Edge you can also use "Open saves folder to write back", which writes the edited files over the ones
   you opened.
+
+PlayStation saves (`sdimg_…` files) can't be opened. They're encrypted with the console's own key.
 
 Before it writes anything, the page lists every change. The first download also downloads a backup of the save
 exactly as you opened it.
