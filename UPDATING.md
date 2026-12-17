@@ -34,7 +34,8 @@ Paths: REPO = this folder, SP = `H:/GTA6/research-scratch` (see [docs/BUILDING.m
 6. **Names (exe).** `names/exetok.py` and the `names/brute*.py` scripts → `names-guess.json` ([docs/SCHEMA.md](docs/SCHEMA.md)). Only needed for new fields.
 7. **Game text and lists (rpf).** Extract the new `data.rpf` text table and data files with vicerpf, then:
    `names/mkmissions.py` → `missiontext.json`, `names/mkitems.py` → `itemnames.json`,
-   `names/mkcollectibles.py` → `collectibles.json`, `schema/vehparts.py` → `vehparts.json`.
+   `names/mkcollectibles.py` → `collectibles.json`, `schema/vehparts.py` → `vehparts.json`,
+   `schema/cashslots.py` → `cashslots.json` (it checks the caps the Money tab relies on).
    [docs/BUILDING.md](docs/BUILDING.md#inputs-that-are-never-committed) gives each input file. vehparts.py takes
    the paint research folder too. `names/texttab.py` hard-codes string offsets, so check its self-check first. The
    unlock list (`names/mkunlocks.py`) and the research in `H:/GTA6/research-scratch/wf2` read the game's data files.

@@ -32,7 +32,7 @@ VIctory, larp and VODKA.
 ## Before it writes anything
 
 Before anything is written, the page lists what's going to change. It uses the same words the tabs used ("Money:
-Lucia's cash: 20000 → 5000"). Most lines have an undo. The first download also downloads the save as it was opened
+Lucia's wallet: 20000 → 5000"). Most lines have an undo. The first download also downloads the save as it was opened
 (`… ORIGINAL backup ….zip`). "Back up original" in the bar does that any time.
 
 Every save of build 1.0.2.1 has the things in `gamebuild.py` `SAVE`: the header and document versions,
@@ -43,13 +43,34 @@ difference. You have to tick a box to download.
 
 These are above each tab. Each one goes through the tabs' setters:
 
-- max money: $20,000 each for Jason and Lucia, the cash slot's cap
+- max money: $20,000 in Jason's and Lucia's wallets, and in Jason's home stash while there is one. That's the cap
+  of the slot they're in. Checking and savings are set in the Money tab.
 - all collectibles: every one the save lists
 - everything unlocked: 818 items that the game's own awards unlock and nothing locks again (`names/mkunlocks.py`).
   This hasn't been checked in game.
 
-The Money and Items tabs call inventories c0000003 and c0000002 Jason's and Lucia's. Those are the owners in the
-item database. Before, they were called "wallet" and "house stash".
+## Money
+
+The Money tab shows five amounts: Jason's wallet, Lucia's wallet, Jason's home stash, BuckMe checking and Family
+Savings. Each is cash in Inventory_2, and the slot a stack sits in sets its cap. Checking and savings are one stack
+per tier, so the tab shows the total and then each tier:
+
+- checking: $15,000 + $85,000 + $400,000 + $1,500,000 (Standard, Silver, Gold, Black: limits of $15k, $100k, $500k
+  and $2M)
+- savings: $5,000 + $95,000 + $400,000 + $500,000 + $1,000,000 (goals of $5k, $100k, $500k, $1M and $2M)
+
+You type the total and the page fills the tiers in order, each up to its cap. It never adds a stack, so the most an
+account can hold is the caps of the stacks the save has. Anything over that is left out and the status line says so.
+An empty account or wallet has no stack, so it can't be set. A change also moves the copy the game keeps in its
+stats, and an account change adds one entry to the ledger (ScriptBankLedger) with the difference. The checking list
+keeps 100 entries, so the oldest one goes.
+
+If a tier holds more than its cap, the tab says so and offers Fix. Fix moves the extra up into the higher tiers and
+keeps the total. A mod menu can put savings past its tier caps. Then the game doesn't count the savings goals, and
+the checking limit stays low. One player fixed that by hand this way and got the $500,000 checking limit back.
+
+The page hasn't loaded an account change or a Fix in the game itself yet. The research is in
+[research/pso/findings/money.md](../research/pso/findings/money.md).
 
 ## Presets
 

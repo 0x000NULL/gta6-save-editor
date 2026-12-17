@@ -35,9 +35,14 @@ you opened it.
 It can change any field in the story, player and settings containers. The story save's 82 blocks are all named. The
 tabs group them: characters, stats, inventory, money, vehicles, story, collectables, unlocks and phone.
 
+The Money tab has both wallets, Jason's home stash, BuckMe checking and Family Savings. Checking and savings are
+stored as one stack per tier, each with its own cap. The tab sets the total and fills the tiers in order. If a tier
+is over its cap (a mod menu can do that), Fix moves the extra up. That has to be right for the game to count your
+savings goals and raise the checking limit.
+
 There are also quick changes and presets:
 
-- max money ($20,000 each for Jason and Lucia, the most the cash slot holds)
+- max money ($20,000 in each wallet, the most a wallet holds)
 - all collectibles
 - everything unlocked (818 items; this one hasn't been checked in game)
 - story presets: right after the prologue, the start of chapters 2 to 5, or story complete

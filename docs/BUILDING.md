@@ -28,6 +28,7 @@ default to SP. They also take it as an argument or as the environment variable `
     node wbtest.js          # wbsign.js against the native signer's 40 vectors
     python mkaes.py         # aesdata.json from the exe's AES tables + ctx-story.bin
     python schema/vehparts.py <data.rpf 4709429e5ea758d5.bin> vehparts.json H:/GTA6/research-scratch/wf2/paint
+    python -I schema/cashslots.py H:/GTA6/research-scratch/wf2/unlocks/catalog_sp.json cashslots.json   # cash slot caps
     python names/mkunlocks.py H:/GTA6/research-scratch/wf2/unlocks/unlocks.json unlocktargets.json
     python -I research/pso/storyflow_build.py H:/GTA6/research-scratch storyflow.json   # the story skip's data
     node research/pso/mkstart.js <larp's (Autosave) Prologue v1 dir>   # adds the new game's start state (going back)
@@ -44,6 +45,8 @@ The tests use three saves dirs that hold what they need:
 - the Lab Fees test saves
 - the real saves as they were before the end-of-story tests
 - larp's own "(Autosave) Prologue" of 2026-12-07, a save made during the prologue
+- for the Money tab: our Recalibration autosave (checking and savings in their first tier), and a player's chapter 2
+  and 3 saves with tier stacks and savings over its caps
 
     LF=H:/GTA6/research-scratch/eg/editor/saves/0009000000000001/00000000-0000-0000-0000-00007952987a
     REAL=H:/GTA6/save-backups/real-saves-20261203-before-endgame/0009000000000001/00000000-0000-0000-0000-00007952987a
@@ -58,6 +61,10 @@ The tests use three saves dirs that hold what they need:
                                               # test/out-story-{0,1}, -skip-{0,1}, -recipe-{0,1}, -preset-{0,1},
                                               # -preset-ch-{0,1} (chapter 3 + money) and -preset-prologue-{0,1}
     python -I gamecheck.py test/out-story-0 test/out-story-1            # the game's own load checks, run natively
+    MONEY=H:/GTA6/save-backups/money-20261216/ours
+    PLAYER=H:/GTA6/save-backups/discord-20261216
+    node test/money.js build/editor.html $MONEY $PLAYER   # Money tab: names, tier sums, ledger entry, stat copy, Fix,
+                                                          # collapse all; leaves test/out-story-money-{0,1}
     python -I gamecheck.py test/out-story-skip-0 test/out-story-skip-1  # the same on the e2e story skip's output
     python -I gamecheck.py test/out-story-preset-0 test/out-story-preset-1   # and on -preset-ch-*, -preset-prologue-*
 
@@ -128,6 +135,7 @@ These come from the game. They're kept beside the scripts and ignored by git, so
 | `missiontext.json` | mission hash -> [id, name, description] | `names/mkmissions.py` (usage in its head) |
 | `collectibles.json` | collectible sets and items | `names/mkcollectibles.py` (usage in its head) |
 | `vehparts.json` | vehicle parts by slot, with names | `schema/vehparts.py` (usage in its head) |
+| `cashslots.json` | every slot the cash item can sit in, with its cap | `schema/cashslots.py` from the decoded `catalog_sp` (usage in its head) |
 | `research/pso/flowfacts.json` | flow node behaviours and rules | `python research/pso/flowfacts_build.py <SP>` |
 | `research/pso/fullchain.json` | the 91-step chain Lab Fees -> end | `SP/eg/fullchain/build.py` |
 | `research/pso/storydeps.json` | what each mission node needs | `python research/pso/mapdata_deps.py <SP> all` |
