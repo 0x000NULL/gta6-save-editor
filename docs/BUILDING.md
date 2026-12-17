@@ -112,8 +112,10 @@ Deploys so far:
 - 2026-12-13: 38 more mission titles, from the offer definitions. The page differs from the one before in those 38
   titles only. Then the presets and the no-cash-items note.
 - 2026-12-15: VODKA, its backup folders left out, PlayStation save images named.
+- 2026-12-16: the Money tab (wallets, home stash, checking and savings tiers, Fix) and collapse all, the build of
+  commit 869908b.
 
-The live page is `build/editor.html` of commit 024388e: 2,957,216 bytes, sha256 90976a0e…0fb279.
+The live page is `build/editor.html` of commit 869908b: 2,965,139 bytes, sha256 249a47c3…5310cf.
 
 ## Inputs that are never committed
 
