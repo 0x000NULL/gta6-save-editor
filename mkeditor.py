@@ -24,7 +24,7 @@ for line in rd('missionorder.txt').splitlines():
 page = rd('editor.tmpl.html')
 for k, v in (('/*WBSIGN*/', rd('wbsign.js')), ('/*SAVECORE*/', core), ('/*NAMES*/', js(certain)), ('/*GUESS*/', js(guess)),
              ('/*SCHEMA*/', js(schema)), ('/*NOTES*/', js(notes)), ('/*BUILD*/', js({'id': gamebuild.BUILD, **gamebuild.SAVE})),
-             ('/*MISSIONS*/', js(rd('missions.txt').split())), ('/*VEHPARTS*/', rd('vehparts.json')), ('/*UNLOCKS*/', rd('unlocktargets.json') if os.path.exists(os.path.join(H, 'unlocktargets.json')) else '{}'), ('/*MISSIONTEXT*/', rd('missiontext.json')), ('/*MISSIONORDER*/', json.dumps(order)), ('/*ITEMS*/', rd('itemnames.json')), ('/*COLLECTIBLES*/', rd('collectibles.json')),
+             ('/*MISSIONS*/', js(rd('missions.txt').split())), ('/*VEHPARTS*/', rd('vehparts.json')), ('/*UNLOCKS*/', rd('unlocktargets.json') if os.path.exists(os.path.join(H, 'unlocktargets.json')) else '{}'), ('/*MISSIONTEXT*/', rd('missiontext.json')), ('/*MISSIONORDER*/', json.dumps(order)), ('/*ITEMS*/', rd('itemnames.json')), ('/*CASHSLOTS*/', rd('cashslots.json')), ('/*COLLECTIBLES*/', rd('collectibles.json')),
              ('/*STORYSKIP*/', rd('storyskip.js')), ('/*STORYFLOW*/', rd('storyflow.json'))):   # the story skip and its data (research/pso/storyflow_build.py)
     assert page.count(k) == 1, k
     page = page.replace(k, v.replace('</script', '<\\/script'))

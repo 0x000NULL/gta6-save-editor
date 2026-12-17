@@ -101,7 +101,7 @@ const files = filesOf(root);
       // the skip's award cash, given to the one with more room: that cash goes up by it (at most the cap), Undo takes it back
       const gc = await b.evaluate(`(() => { ${LOAD} ${MTAB} GIVE = undefined;
         [...document.querySelectorAll('#pane button')].find(x => x.textContent === 'Start of chapter 2').click();
-        const cash = PREVIEW.r.report.cash, who = GIVE, e = () => cashEntries().find(x => x.label === who), v0 = e() ? Number(e().doc.literal(e().n)) : null;
+        const cash = PREVIEW.r.report.cash, who = GIVE, e = () => pocketEntries().find(x => x.label === who), v0 = e() ? Number(e().doc.literal(e().n)) : null;
         const shown = /pay \\$[\\d,]+ from the story's own awards/.test($('skipbox').innerText);
         [...$('skipbox').querySelectorAll('button')].find(x => x.textContent === 'Apply').click(); const v1 = e() ? Number(e().doc.literal(e().n)) : null;
         [...document.querySelectorAll('#pane button')].find(x => x.textContent.startsWith('Undo')).click();
@@ -220,8 +220,8 @@ const files = filesOf(root);
     ok(part === 'no parts' || part[1], 'part picker swaps a part for one of the same slot: ' + part);
     ok(look === 'no vehicles' || (look[0] && look[1]),'look code pastes a part list and rejects junk: ' + look);
     ok(repair[0] === 'no damage' || repair[0] === true,'body repair empties chunk 2 and keeps the blob valid; model: ' + repair);
-    const cash = await b.evaluate(`(() => { const c = cashEntries(); if (!c.length) return 'no cash';
-      const w = c.find(e => e.label === 'wallet'); if (!w) return 'no wallet'; const old = w.doc.literal(w.n); setCash(w, String(BigInt(old) + 10000n));
+    const cash = await b.evaluate(`(() => { const c = pocketEntries(); if (!c.length) return 'no cash';
+      const w = c.find(e => e.label === 'jason'); if (!w) return 'no wallet'; const old = w.doc.literal(w.n); setCash(w, String(BigInt(old) + 10000n));
       const sk = blockIndex('Stats_2'), st = statRows(STORY.docs[sk], sk).filter(r => r.a === 0x6cd9e9f2).map(r => STORY.docs[sk].literal(r.n));
       return [old, w.doc.literal(w.n), st.join('/')]; })()`);
     ok(cash === 'no cash' || (BigInt(cash[1]) === BigInt(cash[0]) + 10000n && (cash[2].split('/').includes(cash[1]) || !cash[2].split('/').includes(cash[0]))), 'wallet edit sets the item and its stat: ' + cash);
@@ -303,7 +303,7 @@ const files = filesOf(root);
     const rc = await b.evaluate(`(async () => { load(new Map(Object.entries(__F).map(([k, v]) => [k, Uint8Array.from(atob(v), c => c.charCodeAt(0))]))); TAB = 0; renderTabs();
       const ids = [...document.querySelectorAll('#pane .quick button[data-recipe]')].map(x => x.dataset.recipe), msgs = {};
       for (const id of ids) { document.querySelector('#pane .quick button[data-recipe=' + id + ']').click(); msgs[id] = $('status').textContent; }
-      const cash = cashEntries().map(e => e.label + '=' + e.doc.literal(e.n)), cs = collectibleSets(), left = [...cs.sets.values()].flat().filter(x => cs.doc.literal(x.flag) === '0').length;
+      const cash = pocketEntries().map(e => e.label + '=' + e.doc.literal(e.n)), cs = collectibleSets(), left = [...cs.sets.values()].flat().filter(x => cs.doc.literal(x.flag) === '0').length;
       const { out } = await buildOutputs(), r = {}; for (const f of ['0', '1']) { let s = ''; for (const x of out.get(STORY.dir + '/' + f)) s += String.fromCharCode(x); r[f] = btoa(s); }
       return { ids, msgs, cash, left, r }; })()`);
     ok(rc.ids.includes('money') && rc.ids.includes('collect') && rc.ids.includes('unlock') && rc.left === 0 && rc.cash.every(x => /=20000$/.test(x)) && Object.values(rc.msgs).every(m => !/: (this save|Could)/.test(m) || /no cash/.test(m)),
@@ -326,7 +326,7 @@ const files = filesOf(root);
         document.querySelector('#pane .quick button[data-preset=end]').click();
         const txt = $('skipbox').innerText, tab = document.querySelector('#tabs .sel').textContent;
         [...$('skipbox').querySelectorAll('button')].find(x => x.textContent === 'Apply').click();
-        const msg = $('status').textContent, cash = cashEntries().map(e => e.doc.literal(e.n)), cs = collectibleSets(), left = [...cs.sets.values()].flat().filter(x => cs.doc.literal(x.flag) === '0').length;
+        const msg = $('status').textContent, cash = pocketEntries().map(e => e.doc.literal(e.n)), cs = collectibleSets(), left = [...cs.sets.values()].flat().filter(x => cs.doc.literal(x.flag) === '0').length;
         const got = [${SKIPB}, ${HDR}], where = ${WHERE}.find(x => x.startsWith('Where')), r = await ${OUT};
         renderReview(); const lis = [...$('review').querySelectorAll('li')], li = lis.find(x => x.textContent.startsWith('Story: Skip to the end of the story, then max money and all collectibles'));
         const solo = lis.filter(x => /^Money: /.test(x.textContent)).map(x => !!x.querySelector('button'));   // the money lines undo with the preset only
@@ -349,7 +349,7 @@ const files = filesOf(root);
         if (!apply) { res.push({ n, refused: box.innerText.slice(0, 200) }); continue; }
         const note = /not checked in game yet as one save/.test(box.innerText), ask = /Add it to/.test(box.innerText); apply.click();
         const t = storyTexts(), same = Object.entries(want.texts).every(([h, x]) => (money && h === StorySkip.BLOCK.stats) || t[h] === x);
-        const where = ${WHERE}.find(x => x.startsWith('Where')), cash = cashEntries().map(e => e.doc.literal(e.n)), msg = $('status').textContent;
+        const where = ${WHERE}.find(x => x.startsWith('Where')), cash = pocketEntries().map(e => e.doc.literal(e.n)), msg = $('status').textContent;
         const r = money ? await ${OUT} : null, label = STORY.c.newLabel === want.report.label;
         [...document.querySelectorAll('#pane button')].find(x => x.textContent.startsWith('Undo')).click();
         res.push({ n, money, note, ask, same, label, where, cash, msg, r, dirty: STORY.docs.filter(d => d.dirty).length, back: ${HDR} === h0 });
@@ -366,7 +366,7 @@ const files = filesOf(root);
     const pr = await b.evaluate(`(() => { ${LOAD} TAB = 0; renderTabs(); ${PICK("'prologue'", 'true')}
       const box = $('skipbox'), txt = box.innerText, btns = [...box.querySelectorAll('button')].map(x => x.textContent), d0 = STORY.docs.filter(d => d.dirty).length;
       const rest = [...box.querySelectorAll('button')].find(x => x.textContent === 'Apply max money only'); if (rest) rest.click();
-      const msg = $('status').textContent, cash = cashEntries().map(e => e.doc.literal(e.n)); PRESET = { at: '2', money: false };
+      const msg = $('status').textContent, cash = pocketEntries().map(e => e.doc.literal(e.n)); PRESET = { at: '2', money: false };
       return { txt, btns, d0, msg, cash }; })()`);
     ok(/past the prologue already/.test(pr.txt) && /made during the prologue/.test(pr.txt) && !pr.btns.includes('Apply') && pr.btns.includes('Apply max money only') && pr.d0 === 0
       && /Not applied: the story skip \(the story is past the prologue already\)/.test(pr.msg) && (pr.cash.length ? pr.cash.every(x => x === '20000') : /max money \(this save has no cash/.test(pr.msg)),
@@ -375,13 +375,13 @@ const files = filesOf(root);
     if (!proRoot) console.log('skip  preset right after the prologue: no save made during the prologue given (third argument)');
     else {
       const pp = await b.evaluate(`(async () => { window.__P = ${JSON.stringify(filesOf(proRoot))}; load(new Map(Object.entries(__P).map(([k, v]) => [k, Uint8Array.from(atob(v), c => c.charCodeAt(0))])));
-        TAB = 0; renderTabs(); GIVE = ''; const h0 = ${HDR}, hadCash = cashEntries().length > 0, want = StorySkip.skip(skipG(), storyTexts(), 'chapter 1', { ending: ENDING, dropAhead: DROP });
+        TAB = 0; renderTabs(); GIVE = ''; const h0 = ${HDR}, hadCash = pocketEntries().length > 0, want = StorySkip.skip(skipG(), storyTexts(), 'chapter 1', { ending: ENDING, dropAhead: DROP });
         ${PICK("'prologue'", 'true')}
         const box = $('skipbox'), txt = box.innerText, passes = PREVIEW.r ? PREVIEW.r.report.passes.map(p => p.title).join(', ') : '';
         const apply = [...box.querySelectorAll('button')].find(x => x.textContent === 'Apply'); if (!apply) return { refused: txt.slice(0, 300) }; apply.click();
         const msg = $('status').textContent, t = storyTexts(), same = Object.entries(want.texts).every(([h, x]) => (hadCash && h === StorySkip.BLOCK.stats) || t[h] === x);
         const leaves = ${WHERE}, where = leaves.find(x => x.startsWith('Where')), offer = leaves.find(x => x.startsWith('On offer')), label = STORY.c.newLabel;
-        const cash = cashEntries().map(e => e.doc.literal(e.n)), r = await ${OUT};
+        const cash = pocketEntries().map(e => e.doc.literal(e.n)), r = await ${OUT};
         [...document.querySelectorAll('#pane button')].find(x => x.textContent.startsWith('Undo')).click(); PRESET = { at: '2', money: false };
         return { txt, hadCash, passes, msg, same, where, offer, label, cash, r, dirty: STORY.docs.filter(d => d.dirty).length, back: ${HDR} === h0 }; })()`);
       if (pp.refused) ok(false, 'preset right after the prologue: refused on the prologue save: ' + pp.refused);

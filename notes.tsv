@@ -13,12 +13,12 @@ e528fe31/0c928991	where the player stands when the save loads
 e528fe31/4802abf7	100.0 in the prologue: health (guess)
 e528fe31/0834e1d0	130.0 in the prologue: heading in degrees (guess)
 765fb4e3	Small global values and player flags. (Not the clock: between the prologue and chapter 1 these went 11->8, 28->0, 20->21.)
-d3f59a5e	Inventories, each a set of parallel item lists (guid, slot, item hash, category, quantity). Cash is item 0x7c407083 in category 0xf8248dc6: the wallet in inventory c0000003, the bank (house stash, capped at $20,000 by the game) in c0000002 (confirmed in game 2026-11-30). Quantities are capped on load: pistol ammo set to 250 came back as 100.
+d3f59a5e	Inventories, each a set of parallel item lists (guid, slot, item hash, category, quantity). Cash is item 0x7c407083, one stack per place money is kept; the stack's slot (category) caps it. Jason's wallet is the c0000003 stack in slot f8248dc6 and Lucia's the other f8248dc6 stack in c0000002 (cap $20,000 each). The f8248dc6 stack with guid 8395326936396603326 is Jason's home stash, gone after chapter 1. BuckMe checking is the stacks in slots 006854cf, 81cc2559, 9e5f7b71, 33aff5cf and Family Savings the ones in 937a1270, 788d0627, a4373f43, 8d339a67, 3afc3978, one per tier (research/pso/findings/money.md). Quantities are capped on load: pistol ammo set to 250 came back as 100, cash set to 52,480 came back as 20,000.
 0635cbd9	Every tracked stat. A stat is metric.subject at a scope; the three name tables are in this block.
-6296c122	Bank account transaction history (Delta, running Balance). It does not set the HUD's money: cash is an item in Inventory_2.
-6296c122/92a8e532	ledger entries (account 1)
-6296c122/1e1e8a08	ledger entries (account 2)
-6296c122/f4a14422	ledger entries (account 3)
+6296c122	The BuckMe accounts' transaction history (Delta, running Balance). The game doesn't rebuild the money from it: that's the cash stacks in Inventory_2.
+6296c122/92a8e532	ledger entries of an account not identified yet (one empty entry in most saves)
+6296c122/1e1e8a08	ledger entries of BuckMe checking (at most 100)
+6296c122/f4a14422	ledger entries of Family Savings
 dee848ca	Businesses: per business Status, robbed and cooldown times, tasks and their progress.
 3a4cbf5d	Robbery history, per-location records and what the player knows.
 72194fcc	Garages and the vehicles parked in them (position, livery, mod bytes).

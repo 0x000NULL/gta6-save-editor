@@ -672,12 +672,11 @@ function renderTabs() {
   else renderSearch(pane);
 }
 // Quick changes: whole edits in one click, each through the setters the tabs use (so the list before download names them and
-// each undoes there). The caps are the game's (CAPS); a recipe whose data this build of the page lacks is not offered.
-const CAPS = { wallet: 20000, bank: 20000 };   // the cash item's slot f8248dc6 holds at most 20000 (catalog_sp.zmt; a save with 52,480 came back 20,000)
+// each undoes there). The caps are the game's (CASHSLOTS); a recipe whose data this build of the page lacks is not offered.
 const RECIPES = [
-  { id: 'money', label: 'Max money', about: () => `$${CAPS.wallet.toLocaleString()} for Jason and $${CAPS.bank.toLocaleString()} for Lucia, the most the game lets each carry`,
-    run: () => { const c = cashEntries(); if (!c.length) throw new Error('this save has no cash items yet: the prologue hands them out as it is played, and a story skip does not');
-      for (const e of c) if (CAPS[e.label] !== undefined) setCash(e, String(CAPS[e.label])); return `cash set to the game's limits`; } },
+  { id: 'money', label: 'Max money', about: () => `${money(POCKET_CAP())} in Jason's and Lucia's wallets, and in Jason's home stash while there is one: the most each holds. Checking and savings are set in the Money tab.`,
+    run: () => { const c = pocketEntries(); if (!c.length) throw new Error('this save has no cash items yet: the prologue hands them out as it is played, and a story skip does not');
+      for (const e of c) setCash(e, String(e.cap)); return `cash set to the game's limits`; } },
   { id: 'collect', label: 'All collectibles', about: () => 'every collectible of every set marked found',
     run: () => { const cs = collectibleSets(); if (!cs) throw new Error('this save has no collectibles block'); let n = 0;
       for (const items of cs.sets.values()) for (const x of items) if (cs.doc.literal(x.flag) === '0') { cs.doc.set(x.flag, '1'); n++; }
@@ -797,7 +796,9 @@ function renderGroup(pane, [title, about, names]) {
     const p = el('div', 'panel'); const h = el('h3', '', `${keyHtml(hx(STORY.c.jsav.entries[k].hash))} <span class="muted">${STORY.docs[k].text.length.toLocaleString()} B</span> `);
     const raw = el('button', 's', 'raw JSON'); raw.type = 'button'; raw.onclick = () => rawEditor(p, k);
     const undo = el('button', 's', 'undo changes'); undo.type = 'button'; undo.onclick = () => { STORY.docs[k].reset(); renderTabs(); };
-    h.append(raw, ' ', undo); p.append(h);
+    const fold = el('button', 's', 'collapse all'); fold.type = 'button'; fold.title = 'close every open entry of this block';
+    fold.onclick = () => p.querySelectorAll('details[open]').forEach(d => { d.open = false; });
+    h.append(raw, ' ', undo, ' ', fold); p.append(h);
     const holder = el('div'); p.append(holder);
     if (NOTES[hx(STORY.c.jsav.entries[k].hash)]) p.insertBefore(el('p', 'note', esc(NOTES[hx(STORY.c.jsav.entries[k].hash)])), holder);
     const big = STORY.docs[k].text.length > 60000 && title !== 'All blocks';
@@ -886,7 +887,7 @@ function renderItemsPlain(pane, doc, k) {
     const sec = inv.vals[j]; if (sec.t !== 'o' || !get(sec, '$0xb4bfeab1')) return;
     const col = h => { const n = get(get(sec, h), '$data'); return n ? n.items : []; };
     const item = col('$0xbe8e255c'), qty = col('$0xe3fead7a');
-    item.forEach((n, i) => { const h = hx(Number(doc.literal(n)) >>> 0), nm = ITEMS[h]; if (nm && qty[i] && +h !== 0 && parseInt(h, 16) !== CASH.item) rows.push({ nm, where, n: qty[i] }); });
+    item.forEach((n, i) => { const h = hx(Number(doc.literal(n)) >>> 0), nm = ITEMS[h]; if (nm && qty[i] && +h !== 0 && parseInt(h, 16) !== CASH_ITEM) rows.push({ nm, where, n: qty[i] }); });
   }); });
   rows.sort((a, b) => a.nm.localeCompare(b.nm) || a.where.localeCompare(b.where));
   if (!rows.length) { p.append(el('p', 'muted', 'No named items in this save.')); return; }
@@ -935,27 +936,23 @@ function renderCharacters(pane) {
   }
   p.append(t);
 }
-// Money: the bank ledger (running Balance per account) and every money-like stat. Not yet confirmed against a save
-// that holds cash.
-const DELTA = '$0xa662d8be', BALANCE = '$0x' + hx(joaat('Balance')), ENTRYID = '$0x9d8e7980';
-function addLedgerEntry(doc, k, h, amount) {
-  doc.splice((text, root) => {
-    const br = blockRoot(doc, k), arr = walkPath(root, br.path.concat('$0x' + h)), last = arr.items[arr.items.length - 1];
-    const lit = n => text.slice(n.s, n.e);
-    let entry = last ? lit(last) : structDefault(memberOf(br.sn, '$0x' + h)[3][3]);
-    const o = parseSpans(entry), prev = last && get(last, BALANCE) ? BigInt(lit(get(last, BALANCE))) : 0n;
-    const bal = BigInt(numLiteral([0, T.S32, 0], String(prev + amount))), id = last && get(last, ENTRYID) ? BigInt(lit(get(last, ENTRYID))) + 1n : 1n;
-    for (const [n, v] of [[get(o, ENTRYID), id], [get(o, DELTA), amount], [get(o, BALANCE), bal]].filter(x => x[0]).sort((a, b) => b[0].s - a[0].s))
-      entry = entry.slice(0, n.s) + v.toString() + entry.slice(n.e);
-    const at = arr.e - 1; return text.slice(0, at) + (arr.items.length ? ',' : '') + entry + text.slice(at);
-  });
-}
-// Cash is an inventory item: item 0x7c407083 in category 0xf8248dc6. The wallet is in inventory c0000003, the
-// bank in c0000002 (matched to the HUD's $407 and $2,480). Stats_2 keeps a copy of each (int64 #6cd9e9f2 and
-// #b2b08393 at a character scope), which lags behind; the editor sets both.
-const CASH = { item: 0x7c407083, cat: 0xf8248dc6, where: { c0000003: ['wallet', 0x6cd9e9f2], c0000002: ['bank', 0xb2b08393] } };
-// who carries each: the item database gives inventory c0000003 to Jason and c0000002 to Lucia (owner joaat('player_lucia'))
-const CASH_WHO = { wallet: "Jason's cash", bank: "Lucia's cash" };
+// Money (research/pso/findings/money.md): every amount is one or more stacks of the cash item 7c407083 in Inventory_2,
+// and the stack's item slot (the category column) caps it (CASHSLOTS, from catalog_sp). Pocket cash and Jason's home
+// stash are one stack each. BuckMe checking and Family Savings are one stack per tier, filled in tier order; the account
+// is their sum. Stats_2 keeps a copy of each amount, which can lag: the editor moves a copy only when it equals the old
+// amount. ScriptBankLedger is the accounts' history; the game doesn't rebuild amounts from it.
+const CASHSLOTS = /*CASHSLOTS*/;   // slot hex -> the most a stack in it holds (-1: no cap)
+const CASH_ITEM = 0x7c407083, WALLET_SLOT = 'f8248dc6', HOME_STASH_GUID = '8395326936396603326';
+const ACCOUNTS = {
+  checking: { name: 'BuckMe checking', ledger: '1e1e8a08', stat: 0xf910bc27, tiers: ['006854cf', '81cc2559', '9e5f7b71', '33aff5cf'],
+    tierName: i => ['Standard', 'Silver', 'Gold', 'Black'][i] },
+  savings: { name: 'Family Savings', ledger: 'f4a14422', stat: 0x76ec53b8, tiers: ['937a1270', '788d0627', 'a4373f43', '8d339a67', '3afc3978'],
+    tierName: i => `goal $${[5000, 100000, 500000, 1000000, 2000000][i].toLocaleString()}` },
+};
+const CASH_WHO = { jason: "Jason's wallet", lucia: "Lucia's wallet", stash: "Jason's home stash" };
+const POCKET_CAP = () => CASHSLOTS[WALLET_SLOT] ?? 20000;
+const capOf = slot => CASHSLOTS[slot] ?? -1;
+// Every cash stack: {doc, inv, slot, guid, n (the quantity node), cap, label, stat, scope, tier}.
 function cashEntries() {
   const k = blockIndex('Inventory_2'); if (k < 0) return [];
   const doc = STORY.docs[k], invs = get(blockRoot(doc, k).node, '$0x789bdd41'), out = [];
@@ -965,49 +962,138 @@ function cashEntries() {
     inv.keys.forEach((sk, j) => {
       const sec = inv.vals[j]; if (sec.t !== 'o') return;
       const col = h => { const n = get(get(sec, h), '$data'); return n ? n.items : []; };
-      const item = col('$0xbe8e255c'), cat = col('$0x12ae4287'), qty = col('$0xe3fead7a');
-      item.forEach((n, i) => { if ((Number(doc.literal(n)) >>> 0) === CASH.item && cat[i] && (Number(doc.literal(cat[i])) >>> 0) === CASH.cat && qty[i])
-        out.push({ doc, inv: id, n: qty[i], label: (CASH.where[id] || [`inventory ${id}`])[0], stat: (CASH.where[id] || [])[1] }); });
+      const item = col('$0xbe8e255c'), cat = col('$0x12ae4287'), qty = col('$0xe3fead7a'), guid = col('$0xb4bfeab1');
+      item.forEach((n, i) => {
+        if ((Number(doc.literal(n)) >>> 0) !== CASH_ITEM || !cat[i] || !qty[i]) return;
+        const slot = hx(Number(doc.literal(cat[i]))), g = guid[i] ? doc.literal(guid[i]) : '', e = { doc, inv: id, slot, guid: g, n: qty[i], cap: capOf(slot), label: 'other' };
+        if (slot === WALLET_SLOT) Object.assign(e, id === 'c0000003' ? { label: 'jason', stat: 0x6cd9e9f2, scope: 0x25350e5c }
+          : g === HOME_STASH_GUID ? { label: 'stash', stat: 0xb2b08393 } : { label: 'lucia', stat: 0x6cd9e9f2, scope: 0xb3634b85 });
+        else for (const [kind, A] of Object.entries(ACCOUNTS)) if (A.tiers.includes(slot)) Object.assign(e, { label: kind, tier: A.tiers.indexOf(slot) });
+        out.push(e);
+      });
     });
   }
   return out;
 }
+const pocketEntries = () => cashEntries().filter(e => CASH_WHO[e.label]);
+// the stat copy of an amount: rows of metric `stat` (at `scope`, if given) that still hold `old`
+function moveStat(stat, scope, old, lit, words) {
+  const sk = blockIndex('Stats_2'); if (sk < 0) return;
+  const d = STORY.docs[sk];
+  for (const r of statRows(d, sk)) if (r.a === stat && !r.b && (scope === undefined || r.c === scope) && d.literal(r.n) === old) { d.set(r.n, lit); remember(d, r.n, words); }
+}
 function setCash(e, v) {
-  const old = e.doc.literal(e.n), lit = numLiteral([0, T.I64, 0], v), nm = 'Money: ' + (CASH_WHO[e.label] || e.label);
+  const old = e.doc.literal(e.n), lit = numLiteral([0, T.I64, 0], v), nm = 'Money: ' + (CASH_WHO[e.label] || `cash in slot ${e.slot}`);
   e.doc.set(e.n, lit); remember(e.doc, e.n, nm);
-  const sk = blockIndex('Stats_2');
-  if (e.stat && sk >= 0) for (const r of statRows(STORY.docs[sk], sk)) if (r.a === e.stat && STORY.docs[sk].literal(r.n) === old) { STORY.docs[sk].set(r.n, lit); remember(STORY.docs[sk], r.n, nm + ', the copy the game keeps in its stats'); }
+  if (e.stat) moveStat(e.stat, e.scope, old, lit, nm + ', the copy the game keeps in its stats');
+}
+function account(kind) {
+  const stacks = cashEntries().filter(e => e.label === kind).sort((a, b) => a.tier - b.tier), val = e => BigInt(e.doc.literal(e.n));
+  const total = stacks.reduce((s, e) => s + val(e), 0n), room = stacks.reduce((s, e) => s + BigInt(e.cap), 0n);
+  return { stacks, total, room, over: stacks.filter(e => e.cap >= 0 && val(e) > BigInt(e.cap)) };
+}
+// Sets an account's total: fills its tier stacks in order, each up to its cap. Never adds a stack, so the most it can
+// hold is the caps of the stacks this save has; any more is left out and said so. Moves the stat copy and adds one
+// ledger entry for the difference.
+function setAccount(kind, v) {
+  const A = ACCOUNTS[kind], acc = account(kind);
+  if (!acc.stacks.length) throw new Error(`this save has no ${A.name} stack to put it in`);
+  const want = BigInt(numLiteral([0, T.I64, 0], v)); if (want < 0n) throw new Error('the amount is below 0');
+  let left = want;
+  for (const e of acc.stacks) {
+    const cap = BigInt(e.cap), put = left < cap ? left : cap; left -= put;
+    e.doc.set(e.n, put.toString()); remember(e.doc, e.n, `Money: ${A.name}, ${A.tierName(e.tier)} tier`);
+  }
+  const total = want - left;
+  if (total !== acc.total) {
+    moveStat(A.stat, undefined, acc.total.toString(), total.toString(), `Money: ${A.name}, the copy the game keeps in its stats`);
+    const k = blockIndex('ScriptBankLedger'); if (k >= 0) addLedgerEntry(STORY.docs[k], k, A.ledger, total - acc.total, total);
+  }
+  return { total, left };
+}
+// Appends a ledger entry {sequence, inventory, Delta, Balance} (Balance: the given one, else the last Balance + Delta).
+// The game keeps at most 100 entries in a list, so the oldest goes when it's full.
+const DELTA = '$0xa662d8be', BALANCE = '$0x' + hx(joaat('Balance')), ENTRYID = '$0x9d8e7980', ENTRYINV = '$0x6d0bd92f', LEDGER_MAX = 100;
+function addLedgerEntry(doc, k, h, amount, balance) {
+  doc.splice((text, root) => {
+    const br = blockRoot(doc, k), lists = walkPath(root, br.path), arr = get(lists, '$0x' + h), items = arr.items, last = items[items.length - 1];
+    const lit = n => text.slice(n.s, n.e);
+    let seq = 0n;
+    for (const l of lists.vals) if (l.t === 'a') for (const x of l.items) { const s = get(x, ENTRYID); if (s && BigInt(lit(s)) > seq) seq = BigInt(lit(s)); }
+    let entry = structDefault(memberOf(br.sn, '$0x' + h)[3][3]);
+    const o = parseSpans(entry), prev = last && get(last, BALANCE) ? BigInt(lit(get(last, BALANCE))) : 0n;
+    const bal = BigInt(numLiteral([0, T.S32, 0], String(balance ?? prev + amount))), inv = last && get(last, ENTRYINV) && BigInt(lit(get(last, ENTRYINV))) ? lit(get(last, ENTRYINV)) : '3221225474';
+    for (const [n, v] of [[get(o, ENTRYID), seq + 1n], [get(o, ENTRYINV), inv], [get(o, DELTA), amount], [get(o, BALANCE), bal]].filter(x => x[0]).sort((a, b) => b[0].s - a[0].s))
+      entry = entry.slice(0, n.s) + v.toString() + entry.slice(n.e);
+    const at = arr.e - 1, add = (items.length ? ',' : '') + entry;
+    if (items.length >= LEDGER_MAX) return text.slice(0, items[0].s) + text.slice(items[1].s, at) + add + text.slice(at);
+    return text.slice(0, at) + add + text.slice(at);
+  });
+}
+const money = v => '$' + BigInt(v).toLocaleString('en-US');
+function stackRow(e, name) {
+  const row = el('div', 'leaf', `<span class="k"><b>${esc(name)}</b></span> <span class="note">$</span>`);
+  const inp = el('input', 'v'); inp.value = e.doc.literal(e.n);
+  inp.onchange = () => { try { setCash(e, inp.value.replace(/[$,\s]/g, '')); inp.value = e.doc.literal(e.n); inp.classList.add('changed'); inp.classList.remove('badv');
+    if (e.cap >= 0 && BigInt(inp.value) > BigInt(e.cap)) status(`The game lowers ${name} to ${money(e.cap)} when it loads the save.`, 'bad'); } catch (er) { inp.classList.add('badv'); inp.title = er.message; } };
+  row.append(inp, el('span', 'note', e.cap >= 0 ? ` at most ${money(e.cap)}; the game lowers anything above that` : ' no cap'));
+  return row;
+}
+function accountRow(kind) {
+  const A = ACCOUNTS[kind], acc = account(kind), box = el('div');
+  if (!acc.stacks.length) {
+    box.append(el('div', 'leaf muted', `${esc(A.name)}: empty, or not opened yet (it opens in Buck Me, chapter 1). An empty account has no stack, so it can't be set here.`));
+    return box;
+  }
+  const row = el('div', 'leaf', `<span class="k"><b>${esc(A.name)}</b></span> <span class="note">$</span>`), inp = el('input', 'v');
+  inp.value = acc.total.toString(); inp.dataset.account = kind;
+  inp.onchange = () => {
+    try { const r = setAccount(kind, inp.value.replace(/[$,\s]/g, '')); renderTabs();
+      status(r.left ? `${A.name}: set to ${money(r.total)}, the most its stacks in this save hold. ${money(r.left)} was left out.` : `${A.name}: ${money(r.total)}. Download the edited save to keep it.`, r.left ? 'bad' : 'ok');
+    } catch (er) { inp.classList.add('badv'); inp.title = er.message; status(`${A.name}: ${er.message}`, 'bad'); } };
+  row.append(inp, el('span', 'note', ` at most ${money(acc.room)} in the ${acc.stacks.length === 1 ? 'stack' : `${acc.stacks.length} stacks`} this save has`));
+  box.append(row);
+  const val = e => BigInt(e.doc.literal(e.n));
+  box.append(el('div', 'leaf note', acc.stacks.map(e => `${esc(A.tierName(e.tier))}: ${money(val(e))} of ${money(e.cap)}${val(e) > BigInt(e.cap) ? ' <b class="bad">over</b>' : ''}`).join(' · ')));
+  if (acc.over.length) {
+    const w = el('div', 'leaf bad', `${acc.over.length === 1 ? 'A stack holds' : `${acc.over.length} stacks hold`} more than its cap. The game cuts it down when it loads, so ${money(acc.over.reduce((s, e) => s + val(e) - BigInt(e.cap), 0n))} would be lost. `);
+    const fix = button('Fix', 's', () => { try { const r = setAccount(kind, acc.total.toString()); renderTabs();
+      status(r.left ? `${A.name}: ${money(r.left)} doesn't fit in this save's stacks and was left out.` : `${A.name}: moved the extra into the higher tiers, still ${money(r.total)}. Download the edited save to keep it.`, r.left ? 'bad' : 'ok'); } catch (er) { status(er.message, 'bad'); } });
+    fix.title = 'Fills the tiers in order, each up to its cap, and keeps the total'; fix.dataset.fix = kind; w.append(fix); box.append(w);
+  }
+  return box;
 }
 function renderMoney(pane) {
   const p = el('div', 'panel'); pane.append(p);
-  p.innerHTML = EXPERT ? '<h3>Cash</h3><p class="note">The amounts the HUD shows: wallet and bank are one inventory item each. Changing one also updates the stat the game keeps alongside it.</p>'
-    : '<h3>Cash</h3><p class="note">The amounts shown on screen in the game. Type a new amount; commas and $ are fine.</p>';
+  p.innerHTML = EXPERT ? '<h3>Cash</h3><p class="note">Each amount is a stack of the cash item in Inventory_2, capped by its item slot. Checking and savings are one stack per tier. Changing an amount also moves the copy the game keeps in its stats, and an account change adds a ledger entry.</p>'
+    : '<h3>Cash</h3><p class="note">The amounts the game shows. Type a new amount; commas and $ are fine.</p>';
   if (!EXPERT) p.classList.add('cash');
-  const cash = cashEntries();
-  if (!cash.length) p.append(el('p', 'muted', 'No cash items in this save yet (they appear once the story gives you money).'));
-  for (const e of cash) {
-    const row = el('div', 'leaf', `<span class="k"><b>${esc(EXPERT ? `${CASH_WHO[e.label] || 'Other cash'} (${e.label}, inventory ${e.inv})` : CASH_WHO[e.label] || 'Other cash')}</b></span> <span class="note">$</span>`);
-    const inp = el('input', 'v'); inp.value = e.doc.literal(e.n);
-    inp.onchange = () => { try { setCash(e, inp.value.replace(/[$,\s]/g, '')); inp.value = e.doc.literal(e.n); inp.classList.add('changed'); inp.classList.remove('badv');
-      if (CAPS[e.label] !== undefined && BigInt(inp.value) > BigInt(CAPS[e.label])) status(`The game lowers ${CASH_WHO[e.label]} to $${CAPS[e.label].toLocaleString()} when it loads the save.`, 'bad'); } catch (er) { inp.classList.add('badv'); inp.title = er.message; } };
-    row.append(inp); if (CAPS[e.label] !== undefined) row.append(el('span', 'note', ` at most $${CAPS[e.label].toLocaleString()}; the game lowers anything above that`));
-    p.append(row);
+  const all = cashEntries();
+  if (!all.length) p.append(el('p', 'muted', 'No cash items in this save yet (they appear once the story gives you money).'));
+  else {
+    for (const who of ['jason', 'lucia', 'stash']) {
+      const es = all.filter(e => e.label === who);
+      if (!es.length) p.append(el('div', 'leaf muted', `${CASH_WHO[who]}: ${who === 'stash' ? 'none (it\'s gone after chapter 1)' : 'empty. An empty wallet has no stack, so it can\'t be set here.'}`));
+      for (const e of es) p.append(stackRow(e, CASH_WHO[who]));
+    }
+    for (const kind of Object.keys(ACCOUNTS)) p.append(accountRow(kind));
+    if (EXPERT) for (const e of all.filter(e => e.label === 'other')) p.append(stackRow(e, `Other cash (slot ${e.slot}, inventory ${e.inv})`));
   }
   if (!EXPERT) return;
-  p.append(el('h3', '', 'Bank ledger'), el('p', 'note', "Transaction history: each entry has a Delta and the running Balance after it. It does not set the HUD's amounts; the cash items above do."));
+  p.append(el('h3', '', 'Bank ledger'), el('p', 'note', "The accounts' transaction history: each entry has a Delta and the running Balance after it. The game doesn't rebuild the amounts from it; the stacks above are the money."));
   const k = blockIndex('ScriptBankLedger');
   if (k >= 0) {
     const doc = STORY.docs[k], br = blockRoot(doc, k), t = el('table', 'grid');
-    t.innerHTML = '<tr><th>account</th><th>entries</th><th>last Delta</th><th>last Balance</th><th></th></tr>';
-    for (const h of ['92a8e532', '1e1e8a08', 'f4a14422']) {
+    t.innerHTML = '<tr><th>account</th><th>entries</th><th>last Delta</th><th>last Balance</th><th>stacks hold</th></tr>';
+    for (const [h, kind] of [['1e1e8a08', 'checking'], ['f4a14422', 'savings'], ['92a8e532', null]]) {
       const list = get(br.node, '$0x' + h); if (!list || list.t !== 'a') continue;
-      const last = list.items[list.items.length - 1], tr = el('tr', '', `<td>${keyHtml(h)}</td><td>${list.items.length}</td><td></td><td></td><td></td>`);
+      const last = list.items[list.items.length - 1], name = kind ? ACCOUNTS[kind].name : 'not identified';
+      const tr = el('tr', '', `<td>${esc(name)} <span class="muted">${keyHtml(h)}</span></td><td>${list.items.length}</td><td></td><td></td><td></td>`);
       if (last && get(last, DELTA)) tr.children[2].append(inputFor(doc, get(last, DELTA), [0, T.S32, 0]));
       if (last && get(last, BALANCE)) tr.children[3].append(inputFor(doc, get(last, BALANCE), [0, T.S32, 0]));
-      const add = el('button', 's', 'add deposit…'); add.type = 'button'; add.title = 'append a ledger entry: Delta = amount, Balance = last Balance + amount';
-      add.onclick = () => { const v = prompt('Amount to add to this account'); if (v === null) return;
-        try { addLedgerEntry(doc, k, h, BigInt(numLiteral([0, T.S32, 0], v))); renderTabs(); } catch (e) { status(e.message, 'bad'); } };
-      tr.children[4].append(add); t.append(tr);
+      if (kind) { const tot = account(kind).total, b = last && get(last, BALANCE) ? BigInt(doc.literal(get(last, BALANCE))) : 0n;
+        tr.children[4].innerHTML = esc(money(tot)) + (tot !== b ? ' <span class="bad">differs</span>' : ''); }
+      t.append(tr);
     }
     p.append(t);
   }
@@ -1065,10 +1151,10 @@ function applySkip() {
   if (Object.values(StorySkip.BLOCK).some((h, i) => texts[h] !== P.base[i])) { status('The save changed after the preview: press the button again.', 'bad'); renderTabs(); return; }
   UNDO = { texts: {}, after: {}, pct: STORY.c.newCompletion, label: STORY.c.newLabel, word: STORY.c.newMenuWord, what: P.label };
   for (const [h, t] of Object.entries(P.r.texts)) { const k = STORY.c.jsav.entries.findIndex(e => hx(e.hash) === h); UNDO.texts[k] = STORY.docs[k].result(); STORY.docs[k].replace(t); }
-  const give = P.r.report.cash > 0 && !P.r.report.rewind && GIVE && !(P.then && P.then.includes('money')) ? cashEntries().find(e => e.label === GIVE) : null;
+  const give = P.r.report.cash > 0 && !P.r.report.rewind && GIVE && !(P.then && P.then.includes('money')) ? pocketEntries().find(e => e.label === GIVE) : null;
   if (give) {   // setCash also moves its stat copy (Stats_2, already a skip block); Inventory_2 joins the undo
     const ki = blockIndex('Inventory_2'); if (UNDO.texts[ki] === undefined) UNDO.texts[ki] = STORY.docs[ki].result();
-    setCash(give, String(Math.min(CAPS[give.label] ?? Infinity, Number(give.doc.literal(give.n)) + P.r.report.cash))); UNDO.cash = [CASH_WHO[give.label], P.r.report.cash];
+    setCash(give, String(Math.min(give.cap < 0 ? Infinity : give.cap, Number(give.doc.literal(give.n)) + P.r.report.cash))); UNDO.cash = [CASH_WHO[give.label], P.r.report.cash];
   }
   let rec = null;
   if (P.then && P.then.length) {   // a preset's quick changes: every block they change joins the skip's Undo, as it was before the skip
@@ -1133,15 +1219,15 @@ function skipBox(G, P) {
     const past = button(`Skip past ${mTitle(P.self)} instead`, 's', () => previewSkip(`${P.label}, past ${mTitle(P.self)} (it starts by itself)`, (G, t, o) => StorySkip.skip(G, t, P.self.node, { ...o, passTarget: true }), false, null, P.then, P.tested));
     b.querySelector('.warn.self').append(past);
   }
-  if (R.cash > 0 && !R.rewind && !cashEntries().length)   // no cash item to add the award to (a save from early in the prologue)
+  if (R.cash > 0 && !R.rewind && !pocketEntries().length)   // no cash item to add the award to (a save from early in the prologue)
     b.insertBefore(el('p', 'note', `The missions passed here pay $${R.cash.toLocaleString()} from the story's own awards, but this save has no cash items yet, so it cannot be added${P.then && P.then.includes('money') ? ', and max money cannot apply either' : ''}.`), b.querySelector('details') || null);
   else if (R.cash > 0 && !R.rewind && P.then && P.then.includes('money'))   // max money sets both cash slots afterwards, so the award is not asked for
-    b.insertBefore(el('p', 'note', `The missions passed here pay $${R.cash.toLocaleString()} from the story's own awards; max money then sets Jason's and Lucia's cash to $${CAPS.wallet.toLocaleString()} each, so it is not asked for.`), b.querySelector('details') || null);
+    b.insertBefore(el('p', 'note', `The missions passed here pay $${R.cash.toLocaleString()} from the story's own awards; max money then sets the wallets to ${money(POCKET_CAP())} each, so it is not asked for.`), b.querySelector('details') || null);
   else if (R.cash > 0 && !R.rewind) {   // award cash on the way (storyflow.json awards): to whom, the game's data rarely says
-    const cs = cashEntries(), room = e => (CAPS[e.label] ?? 0) - Number(e.doc.literal(e.n)), lab = el('label', 'note');
+    const cs = pocketEntries(), room = e => e.cap - Number(e.doc.literal(e.n)), lab = el('label', 'note');
     if (GIVE === undefined || (GIVE !== '' && !cs.some(e => e.label === GIVE))) GIVE = cs.length ? cs.slice().sort((a, b) => room(b) - room(a))[0].label : '';
     const sel = el('select', '', [...cs.map(e => `<option value="${e.label}">${esc(CASH_WHO[e.label] || e.label)}</option>`), '<option value="">nobody</option>'].join('')); sel.value = GIVE; sel.onchange = () => { GIVE = sel.value; };
-    lab.append(`The missions passed here pay $${R.cash.toLocaleString()} from the story's own awards. Add it to `, sel, ` (at most $${CAPS.wallet.toLocaleString()} each; the game keeps no more).`);
+    lab.append(`The missions passed here pay $${R.cash.toLocaleString()} from the story's own awards. Add it to `, sel, ` (at most ${money(POCKET_CAP())} each; the game keeps no more).`);
     const p = el('p'); p.append(lab); b.insertBefore(p, b.querySelector('details') || null);
   }
   if (R.aheadRecords.length) {   // D3: records added by hand ahead of the story; removing the ones still ahead is the default
