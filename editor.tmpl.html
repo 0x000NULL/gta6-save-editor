@@ -1051,7 +1051,12 @@ function accountRow(kind) {
     try { const r = setAccount(kind, inp.value.replace(/[$,\s]/g, '')); renderTabs();
       status(r.left ? `${A.name}: set to ${money(r.total)}, the most its stacks in this save hold. ${money(r.left)} was left out.` : `${A.name}: ${money(r.total)}. Download the edited save to keep it.`, r.left ? 'bad' : 'ok');
     } catch (er) { inp.classList.add('badv'); inp.title = er.message; status(`${A.name}: ${er.message}`, 'bad'); } };
-  row.append(inp, el('span', 'note', ` at most ${money(acc.room)} in the ${acc.stacks.length === 1 ? 'stack' : `${acc.stacks.length} stacks`} this save has`));
+  // the account's limit (checking) or goal (savings): every tier up to the highest one this save has a stack in. An empty
+  // tier below it has no stack, and the page never adds one, so it can only fill the stacks there are.
+  const top = acc.stacks[acc.stacks.length - 1].tier, limit = A.tiers.slice(0, top + 1).reduce((s, t) => s + BigInt(capOf(t)), 0n);
+  const missing = A.tiers.slice(0, top + 1).map((t, i) => i).filter(i => !acc.stacks.some(e => e.tier === i));
+  row.append(inp, el('span', 'note', ` ${kind === 'checking' ? `limit ${money(limit)} (${A.tierName(top)})` : `${A.tierName(top)} reached when full`}`
+    + (missing.length ? `. The ${missing.map(i => A.tierName(i)).join(' and ')} tier${missing.length > 1 ? 's are' : ' is'} empty and has no stack, so the page can put at most ${money(acc.room)} here.` : '')));
   box.append(row);
   const val = e => BigInt(e.doc.literal(e.n));
   box.append(el('div', 'leaf note', acc.stacks.map(e => `${esc(A.tierName(e.tier))}: ${money(val(e))} of ${money(e.cap)}${val(e) > BigInt(e.cap) ? ' <b class="bad">over</b>' : ''}`).join(' · ')));
