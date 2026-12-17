@@ -113,9 +113,9 @@ Deploys so far:
   titles only. Then the presets and the no-cash-items note.
 - 2026-12-15: VODKA, its backup folders left out, PlayStation save images named.
 - 2026-12-16: the Money tab (wallets, home stash, checking and savings tiers, Fix) and collapse all, the build of
-  commit 869908b.
+  commit 869908b. Then the checking limit shown, and a note when an empty tier has no stack (commit e7f1eca).
 
-The live page is `build/editor.html` of commit 869908b: 2,965,139 bytes, sha256 249a47c3…5310cf.
+The live page is `build/editor.html` of commit e7f1eca: 2,965,811 bytes, sha256 4b09cd53…584ac2.
 
 ## Inputs that are never committed
 
