@@ -58,7 +58,7 @@ const filesOf = root => { const files = {};
       s = await b.evaluate(state);
       ok(s.savings.total === '500000' && s.savings.over === 2, 'savings 500,000 with 2 stacks over their caps: ' + s.savings.stacks.join(' '));
       ok(s.checking.total === s.led['1e1e8a08'][2] && s.savings.total === s.led.f4a14422[2], 'stack sums equal the ledger balances');
-      const shown = await b.evaluate(`!!document.querySelector('#pane button[data-fix=savings]') && /would be lost/.test($('pane').innerText)`);
+      const shown = await b.evaluate(`!!document.querySelector('#pane button[data-fix=savings]') && /checking limit stays low/.test($('pane').innerText)`);
       ok(shown, 'the over-cap warning and its Fix button show');
       await b.evaluate(`document.querySelector('#pane button[data-fix=savings]').click(); 1`);
       const s2 = await b.evaluate(state);

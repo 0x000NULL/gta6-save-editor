@@ -650,7 +650,7 @@ const GROUPS = [
 ];
 // The simple view: only the tabs with plain-language editors, and their wording. Expert mode adds the rest.
 const SIMPLE = { Characters: ['Jason & Lucia', 'How Jason and Lucia feel about each other'], Stats: ['Stats', 'Kills, distances, skills and other numbers the game counts'],
-  Inventory: ['Items', 'What you carry and keep at home, and how many'], 'Money & business': ['Money', 'The cash Jason and Lucia carry'],
+  Inventory: ['Items', 'What you carry and keep at home, and how many'], 'Money & business': ['Money', 'Wallets, the home stash, BuckMe checking and Family Savings'],
   Vehicles: ['Cars', 'Your cars: plate and body damage'], 'Story & missions': ['Missions', 'Every mission in story order: skip the story to any mission, a chapter or the end'],
   'Collectables & map': ['Collectibles', 'Every collectible, by set'] };
 let EXPERT = false; try { EXPERT = localStorage.getItem('gta6edit.expert') === '1'; } catch { }
@@ -1056,7 +1056,10 @@ function accountRow(kind) {
   const val = e => BigInt(e.doc.literal(e.n));
   box.append(el('div', 'leaf note', acc.stacks.map(e => `${esc(A.tierName(e.tier))}: ${money(val(e))} of ${money(e.cap)}${val(e) > BigInt(e.cap) ? ' <b class="bad">over</b>' : ''}`).join(' · ')));
   if (acc.over.length) {
-    const w = el('div', 'leaf bad', `${acc.over.length === 1 ? 'A stack holds' : `${acc.over.length} stacks hold`} more than its cap. The game cuts it down when it loads, so ${money(acc.over.reduce((s, e) => s + val(e) - BigInt(e.cap), 0n))} would be lost. `);
+    const extra = money(acc.over.reduce((s, e) => s + val(e) - BigInt(e.cap), 0n)), one = acc.over.length === 1;
+    const w = el('div', 'leaf bad', `${one ? 'A tier holds more than its cap' : `${acc.over.length} tiers hold more than their caps`} (${extra} over). ` + (kind === 'savings'
+      ? 'The game doesn\'t count a savings goal until its tier is full and not over, so the checking limit stays low. '
+      : 'The game cuts a tier down to its cap when it loads, so that much would be lost. '));
     const fix = button('Fix', 's', () => { try { const r = setAccount(kind, acc.total.toString()); renderTabs();
       status(r.left ? `${A.name}: ${money(r.left)} doesn't fit in this save's stacks and was left out.` : `${A.name}: moved the extra into the higher tiers, still ${money(r.total)}. Download the edited save to keep it.`, r.left ? 'bad' : 'ok'); } catch (er) { status(er.message, 'bad'); } });
     fix.title = 'Fills the tiers in order, each up to its cap, and keeps the total'; fix.dataset.fix = kind; w.append(fix); box.append(w);
