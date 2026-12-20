@@ -116,8 +116,10 @@ Deploys so far:
 - 2026-12-15: VODKA, its backup folders left out, PlayStation save images named.
 - 2026-12-16: the Money tab (wallets, home stash, checking and savings tiers, Fix) and collapse all, the build of
   commit 869908b. Then the checking limit shown, and a note when an empty tier has no stack (commit e7f1eca).
+- 2026-12-19: the chapter 2 skip also makes Lucia the character you play, and a red ! on the Money tab while checking or
+  savings are over their caps (commit 766c95b).
 
-The live page is `build/editor.html` of commit e7f1eca: 2,965,811 bytes, sha256 4b09cd53…584ac2.
+The live page is `build/editor.html` of commit 766c95b: 2,972,101 bytes, sha256 1640852c…06e711.
 
 ## Inputs that are never committed
 
