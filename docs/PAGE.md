@@ -69,6 +69,9 @@ If a tier holds more than its cap, the tab says so and offers Fix. Fix moves the
 keeps the total. A mod menu can put savings past its tier caps. Then the game doesn't count the savings goals, and
 the checking limit stays low. One player fixed that by hand this way and got the $500,000 checking limit back.
 
+While savings are over their caps, the Money tab has a small red ! on its name (in the simple and the expert view).
+Checking over its cap gets the warning in the tab but no flag. Fix takes the flag away.
+
 The page hasn't loaded an account change or a Fix in the game itself yet. The research is in
 [research/pso/findings/money.md](../research/pso/findings/money.md).
 

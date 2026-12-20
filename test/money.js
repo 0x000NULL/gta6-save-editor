@@ -52,6 +52,20 @@ const filesOf = root => { const files = {};
       const btn = [...document.querySelectorAll('#pane button')].find(x => x.textContent === 'collapse all'); if (!btn) return 'no button';
       btn.closest('.panel').querySelectorAll('details').forEach(d => d.open = true); btn.click(); return btn.closest('.panel').querySelectorAll('details[open]').length; })()`);
     ok(fold === 0, 'collapse all leaves no open entry (' + fold + ')');
+    // the red ! on the Money tab: savings over their caps only (checking over its cap has its warning in the tab, no flag)
+    await open(early);
+    const flags = `(() => [...document.querySelectorAll('#tabs .flag')].map(f => [f.closest('button').textContent, f.getAttribute('role'), getComputedStyle(f).backgroundColor, f.offsetWidth, f.title]))()`;
+    ok((await b.evaluate(flags)).length === 0, 'Money tab: no flag while checking and savings are under their caps');
+    await b.evaluate(`(() => { const e = account('checking').stacks[0]; setCash(e, String(e.cap + 1000)); renderTabs(); return 1; })()`);
+    ok((await b.evaluate(`account('checking').over.length`)) === 1 && (await b.evaluate(flags)).length === 0, 'Money tab: checking over its cap alone gets no flag');
+    await b.evaluate(`(() => { const e = account('savings').stacks[0]; setCash(e, String(e.cap + 1000)); renderTabs(); return 1; })()`);
+    let fl = await b.evaluate(flags);
+    ok(fl.length === 1 && /^Money/.test(fl[0][0]) && fl[0][1] === 'img' && fl[0][2] === 'rgb(220, 38, 38)' && fl[0][3] > 8 && fl[0][3] < 20 && /Savings are over the cap/.test(fl[0][4]), 'Money tab: savings over their cap show one small red ! (' + JSON.stringify(fl) + ')');
+    await b.evaluate(`setExpert(false); 1`);
+    fl = await b.evaluate(flags);
+    ok(fl.length === 1 && /^Money/.test(fl[0][0]), 'the flag is there in the simple view too (' + fl[0][0] + ')');
+    await b.evaluate(`setExpert(true); TAB = GROUPS.findIndex(g => g[0].startsWith('Money')); renderTabs(); document.querySelector('#pane button[data-fix=savings]').click(); 1`);
+    ok((await b.evaluate(`account('savings').over.length`)) === 0 && (await b.evaluate(flags)).length === 0, 'Fix on savings takes the flag away');
     if (late && fs.existsSync(late)) {
       // a player's Safe Word: savings 120,000 in the 5,000 tier and 120,000 in the 95,000 tier, 260,000 in the 400,000 tier
       await open(late);
