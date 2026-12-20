@@ -663,10 +663,12 @@ function renderTabs() {
   const extra = EXPERT ? CONTS.filter(r => !r.c.jsav) : [];
   const all = [...groups.map(g => EXPERT ? g[0] : SIMPLE[g[0]][0]), ...(EXPERT ? ['All blocks', 'Search'] : []), ...extra.map(r => ({ player: 'Player profile', settings: 'Settings' })[r.c.kind] || r.name.split('~')[0])];
   if (TAB >= all.length) TAB = 0;
-  const flagged = STORY && groups.findIndex(g => g[0] === 'Money & business');   // the Money tab carries a red ! while savings are over their caps
+  const flagged = STORY && groups.findIndex(g => g[0] === 'Money & business');   // the Money tab carries a red ! while checking or savings are over their caps
   all.forEach((t, i) => { if (i === G) tabs.append(el('span', 'sep')); const b = el('button', i === TAB ? 'sel' : '', esc(t)); b.type = 'button'; b.onclick = () => { TAB = i; renderTabs(); };
-    if (i === flagged && account('savings').over.length) {
-      const f = el('span', 'flag', '!'); f.title = 'Savings are over the cap. Open this tab to see it.'; f.setAttribute('role', 'img'); f.setAttribute('aria-label', 'Warning: savings are over the cap'); b.append(f);
+    const over = i === flagged ? ['checking', 'savings'].filter(k => account(k).over.length) : [];
+    if (over.length) {
+      const what = over.length === 2 ? 'Checking and savings are over their caps' : over[0] === 'savings' ? 'Savings are over the cap' : 'Checking is over the cap';
+      const f = el('span', 'flag', '!'); f.title = what + '. Open this tab to see it.'; f.setAttribute('role', 'img'); f.setAttribute('aria-label', 'Warning: ' + what.toLowerCase()); b.append(f);
     }
     tabs.append(b); });
   const pane = $('pane'); pane.innerHTML = '';
