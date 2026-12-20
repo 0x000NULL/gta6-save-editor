@@ -49,7 +49,8 @@ There are also quick changes and presets:
 
 The Missions tab lists the story's missions. It can skip the story forward to any of them. It can also complete a
 mission that's on offer, or go back. A skip doesn't give you what the skipped missions' own scripts hand out, like
-items, vehicles and unlocks.
+items, vehicles and unlocks. A skip to the start of chapter 2 also makes Lucia the character you play, unless you
+untick that box. The game starts the chapter with her.
 
 [docs/PAGE.md](docs/PAGE.md) has more about the page. [docs/STORY-SKIP.md](docs/STORY-SKIP.md) has more about the
 story skip.
@@ -59,6 +60,8 @@ story skip.
 - A save rebuilt by the page loaded in the game on 2026-11-30.
 - Story skips to the starts of chapters 2, 3, 4 and 5 and to the end of the story loaded in the game on 2026-12-03.
 - An edited save loaded in the game under larp on 2026-12-07.
+- A chapter 2 start with Lucia as the character you play loaded in the game under larp on 2026-12-19. The game started
+  What's in the Bag? by itself. The same skip without her loaded as Jason in free roam.
 
 Not tested: playing missions by hand after a skip, the rewards of the skipped missions, and browsers other than
 Chrome. Going back passes its tests, but I haven't loaded it in the game yet.

@@ -87,6 +87,9 @@ and one Undo. The Undo also takes back the quick changes the preset ran. That's 
 joins the skip's undo. The list before download shows it as a "Story:" line. Its undo takes back the last skip
 applied.
 
+The chapter 2 preset (and the Missions tab's "Start of chapter 2") also makes Lucia the character you play, with a
+box in the preview that's ticked by default. [STORY-SKIP.md](STORY-SKIP.md) has what it writes and how it was checked.
+
 If part of a preset can't apply, the status line names it and the rest still applies. A save with no cash items yet
 gets no max money. A story that's already past the target is refused. You're offered "Apply max money only" (or
 "Apply max money and all collectibles only"). Presets only go forward, like the Missions tab's chapter buttons. A

@@ -1,4 +1,4 @@
-// node test/mkskip.js <source container dir> <target> <out root> [--slot SARC00NN] [--label TEXT] [--ending A|B] [--pass] [--no-epilogue] [--drop-ahead]
+// node test/mkskip.js <source container dir> <target> <out root> [--slot SARC00NN] [--label TEXT] [--ending A|B] [--pass] [--no-epilogue] [--drop-ahead] [--place]
 // node test/mkskip.js --selftest
 //   Skips the story of a save with storyskip.js (target: a content node hex, a mission id, 'chapter N' or 'end') and writes
 //   <out root>/<slot>~<fnv1a64(slot)>/v1/{0,1,manifest} the way VIctory stores a container. The out root must be a folder
@@ -8,7 +8,8 @@
 //   Header: label (--label, default 'Skip <target>'), +0x158 = story % (total % once the story is complete, as the game
 //   writes it), +0x154 = StorySkip.menuWord (story and total %, the last mission's index where storyflow.json knows it),
 //   +0x20 = now (the game opens the story save with the newest time). --drop-ahead removes completion records still
-//   ahead of the story after the skip (the page's default).
+//   ahead of the story after the skip (the page's default). --place (target 'chapter 2'): also makes Lucia the active character at the
+//   chapter's own start spot (PlayerPed and ScriptInitialSpawn, the page's default).
 global.WBSIGN = require('../wbsign.js');
 const fs = require('fs'), path = require('path'), os = require('os'), C = require('../savecore.js'), D = require('./flowdiff.js');
 const K = require('../storyskip.js');
@@ -38,7 +39,8 @@ function check(G, src, r, b0, b1, slot, label) {
   const u = (b, o) => new DataView(b.buffer, b.byteOffset).getUint32(o, true), w = K.menuWord(G, A.w154, r.report).word;
   ok(u(back.b1, 0x10) === u(back.b0, 0x20) && u(back.b0, 0x20) >= u(openDir(src).b0, 0x20), 'header time not mirrored in blob 1 or older than the source');
   ok(B.w154 === w && u(back.b1, 0x18) === w, 'header +0x154 is not StorySkip.menuWord or not mirrored in blob 1 +0x18');
-  for (const f of new Set(d.map(x => x.f))) ok(ALLOWED.includes(f), 'unintended change: ' + d.filter(x => x.f === f).map(x => x.s).slice(0, 3).join(' | '));
+  const allowed = ALLOWED.concat(r.report.place?.applied ? K.PLACED.map(h => 'block ' + h) : []);   // --place: the two player blocks
+  for (const f of new Set(d.map(x => x.f))) ok(allowed.includes(f), 'unintended change: ' + d.filter(x => x.f === f).map(x => x.s).slice(0, 3).join(' | '));
   const t = textsOf(back);
   for (const [h, s] of Object.entries(r.texts)) ok(t[h] === s, `block ${h} is not what storyskip wrote`);
   for (const [h, s] of Object.entries(textsOf(openDir(src)))) if (!(h in r.texts)) ok(t[h] === s, `block ${h} changed`);
@@ -49,9 +51,9 @@ function check(G, src, r, b0, b1, slot, label) {
 function main(argv) {
   const a = [...argv], opt = (k, dflt) => { const i = a.indexOf(k); if (i < 0) return dflt; const v = a[i + 1]; a.splice(i, 2); return v; };
   const flag = k => { const i = a.indexOf(k); if (i >= 0) a.splice(i, 1); return i >= 0; };
-  const slot = opt('--slot', 'SARC0009'), ending = opt('--ending', 'A'), pass = flag('--pass'), noEpi = flag('--no-epilogue'), drop = flag('--drop-ahead');
+  const slot = opt('--slot', 'SARC0009'), ending = opt('--ending', 'A'), pass = flag('--pass'), noEpi = flag('--no-epilogue'), drop = flag('--drop-ahead'), place = flag('--place');
   const [src, target, out] = a, label = opt('--label', undefined) ?? `Skip ${target}`;
-  if (!src || !target || !out) { console.log('usage: node test/mkskip.js <source dir> <target> <out root> [--slot SARC00NN] [--label TEXT] [--ending A|B] [--pass] [--no-epilogue] [--drop-ahead] | --selftest'); process.exit(1); }
+  if (!src || !target || !out) { console.log('usage: node test/mkskip.js <source dir> <target> <out root> [--slot SARC00NN] [--label TEXT] [--ending A|B] [--pass] [--no-epilogue] [--drop-ahead] [--place] | --selftest'); process.exit(1); }
   if (!/^SARC\d{4}$/.test(slot)) throw new Error('slot must look like SARC0009');
   const outR = path.resolve(out);
   if (path.dirname(outR).toLowerCase() !== ROOT.toLowerCase()) throw new Error('out root must be a folder directly under ' + ROOT);
@@ -59,7 +61,7 @@ function main(argv) {
   let h = 0xcbf29ce484222325n; for (const x of Buffer.from(slot)) h = ((h ^ BigInt(x)) * 0x100000001b3n) & 0xffffffffffffffffn;
   const cont = path.join(outR, `${slot}~${h.toString(16).padStart(16, '0')}`), dir = path.join(cont, 'v1');
   if (fs.existsSync(cont)) throw new Error(cont + ' exists: not overwriting');
-  const G = loadG(), r = K.skip(G, textsOf(openDir(src)), target, { ending, passTarget: pass, epilogue: !noEpi, dropAhead: drop });
+  const G = loadG(), r = K.skip(G, textsOf(openDir(src)), target, { ending, passTarget: pass, epilogue: !noEpi, dropAhead: drop, place });
   const { b0, b1 } = build(src, r, slot, label, G), { bad, d } = check(G, src, r, b0, b1, slot, label);
   const R = r.report;
   console.log(`target: ${R.target}; chapter ${R.chapter}; ${R.passes.length} results, ${R.pushes.length} world pushes, ${R.holds.length} held`);
@@ -109,6 +111,11 @@ function selftest() {
   const u = (b, o) => new DataView(b.buffer, b.byteOffset).getUint32(o, true), y = build(LF, d, 'SARC0009', 'selftest', G, 1234567890);
   say(u(y.b0, 0x20) === 1234567890 && u(y.b1, 0x10) === 1234567890 && (u(y.b0, 0x154) >>> 8 & 0xff) === 21 && u(y.b1, 0x18) === u(y.b0, 0x154),
     'header time and the load-menu word (Discharge Time = 21) written to both blobs', ` (${u(y.b0, 0x154).toString(16)})`);
+  // place: chapter 2 with Lucia at the chapter's own spot builds, passes every check with the two player blocks allowed, and the same
+  // container fails the check when it was made without place (those two blocks then count as an unintended change)
+  const pl = K.skip(G, T, 'chapter 2', { dropAhead: true, place: true }), px = build(LF, pl, 'SARC0009', 'selftest', G), pc = check(G, LF, pl, px.b0, px.b1, 'SARC0009', 'selftest');
+  say(pl.report.place.applied && K.PLACED.every(h => h in pl.texts) && !pc.bad.length, 'chapter 2 with place: Lucia at the start spot, every check passes', pc.bad.length ? ' (' + pc.bad.join(' | ') + ')' : '');
+  say(check(G, LF, d, px.b0, px.b1, 'SARC0009', 'selftest').bad.some(m => /unintended change: block (e528fe31|ec2a7ce9)/.test(m)), 'a placed container is refused when the skip did not ask for it');
   let again; try { again = K.skip(G, T, '3A0F4AB6'); } catch (e) { again = e; }
   say(again && again.texts && !Object.keys(again.texts).length, 'skip to a mission already on offer changes nothing');
   let refused; try { K.skip(G, T, 'mtl_wake', { passTarget: false }); K.skip(G, T, 'int_prolo'); } catch (e) { refused = e.message; }

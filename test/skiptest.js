@@ -31,6 +31,10 @@
 //     skip to Caught Slipping (bil_red, its holder held by its components) works from Lab Fees and chapter 2.
 // (h) Right after the prologue: 'chapter 1' from the game's (Autosave) Prologue of 2026-11-30 must leave the completion records
 //     and finished steps of the game's own (Autosave) Gone Fishing of that playthrough (in progress differs; printed).
+// (i) place: a skip to chapter 2 with opts.place also makes Lucia the active character at chapter 2's own start spot: PlayerPed and
+//     ScriptInitialSpawn then equal (model, x, y, heading; z within 0.001) four game-written saves with FlowChapter2 in progress
+//     right after Home Sweet Home, nothing else in those two blocks changes, no other block changes, writing it twice changes
+//     nothing, and without opts.place, for other chapters and when going back, the two blocks are left alone.
 const fs = require('fs'), path = require('path'), D = require('./flowdiff.js'), K = require('../storyskip.js');
 const { textsOf, openDir, loadG } = require('./mkskip.js');
 const SP = D.SP, B = 'H:/GTA6/save-backups/tests-20261202/';
@@ -42,6 +46,7 @@ const SAVE = { LF: SP + '/eg/editor/saves/0009000000000001/00000000-0000-0000-00
   ENDA: B + 'cand-end-autosave-173136',
   ENDLFA: B + 'cand-endlf-autosave-173655', ENDGFA: B + 'cand-endreal-autosave-175729',
   GFM: 'H:/GTA6/save-backups/real-saves-20261203-before-endgame/0009000000000001/00000000-0000-0000-0000-00007952987a/SARC0000~f3a9b4e1a0576c96/v1', play: 'H:/GTA6/save-backups/ch2-candidates/play/SARC0007~f3a9b7e1a05771af/v1',
+  C2A: B + 'keep-CHAPTER2-v128-1543', C2B: 'H:/GTA6/save-backups/tests-20261210/keep-arm-chapter2-v93', C2C: 'H:/GTA6/save-backups/tests-20261210/skiploop1-ch2-v94', C2D: 'H:/GTA6/save-backups/tests-20261210/skiploop2-ch2-v94',
   PRO: 'H:/GTA6/save-backups/chapter1-2026-11-30/SARC0015~f3ad35e1a05a7da0/v2', OW: 'H:/GTA6/save-backups/openworld-2026-11-30/SARC0015~f3ad35e1a05a7da0/v3' };
 // the results of each real step, in live order (findings/savetruth.md 1; V94's run passed Pipework only)
 const STEPS = [['LF', 'V94', ['3A0F4AB6']],
@@ -280,6 +285,37 @@ console.log('\n(h) right after the prologue: (Autosave) Prologue -> chapter 1, a
   console.log(`passed ${r.report.passes.map(p => p.title).join(', ')}; records ${S.completions.join(' ')}; finished ${S.finished.size}; in progress ${[...S.active.keys()].filter(x => !R.active.has(x)).length} only ours, ${[...R.active.keys()].filter(x => !S.active.has(x)).length} only the game's`);
   if (!same(S.completions, R.completions)) bad.push(`prologue: records ${S.completions.join(' ')}, the game's ${R.completions.join(' ')}`);
   if (!same([...S.finished], [...R.finished])) bad.push('prologue: finished steps differ from the game\'s');
+}
+console.log('\n(i) chapter 2 start: Lucia at the chapter\'s own spot');
+{
+  const PED = 'e528fe31', SPAWN = 'ec2a7ce9', num = v => Number(v.rawJSON ?? v);
+  const parse = t => JSON.parse(t, (k, v, x) => typeof v === 'number' ? JSON.rawJSON(x.source) : v);
+  const player = t => { const p = parse(t[PED])['$0x7a47cb05']['$0xe528fe31'], q = parse(t[SPAWN])['$0x24d043f2']['$0xec2a7ce9']['$0x45a134ec']['$0xdee94c27'];
+    return { model: num(p['$0x4e97df33']) >>> 0, pos: ['$x', '$y', '$z'].map(k => num(p['$0x0c928991'][k])), heading: num(p['$0x0834e1d0']), spawnModel: num(q['$0x72f469e2']) >>> 0, spawnPos: ['$x', '$y', '$z'].map(k => num(q['$0x2118c848'][k])) }; };
+  const want = ['C2A', 'C2B', 'C2C', 'C2D'].map(k => [k, player(texts(k))]);
+  for (const [k, w] of want) if (w.model !== 0xd058819f || w.spawnModel !== w.model || w.spawnPos.some((v, i) => v !== w.pos[i])) bad.push(`${k}: the game's own save is not Lucia with both blocks equal`);
+  for (const src of ['LF', 'V127', 'GF']) {
+    const t = texts(src), was = player(t), r = K.skip(G, t, 'chapter 2', { dropAhead: true, place: true }), after = { ...t, ...r.texts }, got = player(after), P = r.report.place;
+    const blocks = Object.keys(r.texts).filter(h => !Object.values(K.BLOCK).includes(h));
+    console.log(`${src}: ${was.model === 0xd058819f ? 'Lucia' : 'Jason'} at ${was.pos.map(v => v.toFixed(1))} -> ${got.model === 0xd058819f ? 'Lucia' : 'Jason'} at ${got.pos.map(v => v.toFixed(3))} heading ${got.heading}; report: ${P.who} applied ${P.applied}, was ${P.was.who}`);
+    if (was.model === 0xd058819f || blocks.sort().join() !== [PED, SPAWN].sort().join()) bad.push(`${src}: the source should be Jason, and exactly the two player blocks should change besides the six: ${blocks.join(' ')}`);
+    for (const [k, w] of want) {
+      const same = got.model === w.model && got.spawnModel === w.spawnModel && got.pos[0] === w.pos[0] && got.pos[1] === w.pos[1] && got.heading === w.heading && Math.abs(got.pos[2] - w.pos[2]) < 0.001
+        && got.spawnPos.every((v, i) => v === got.pos[i]);
+      if (!same) bad.push(`${src}: PlayerPed / ScriptInitialSpawn differ from the game's own chapter 2 save ${k}: ${JSON.stringify(got)} vs ${JSON.stringify(w)}`);
+    }
+    // only the model, position and heading change in the two blocks; the clocks, health and the rest stay as the source had them
+    const walk = (a, b, at, out) => { if (a && b && typeof a === 'object' && typeof b === 'object' && !('rawJSON' in a)) for (const x of new Set([...Object.keys(a), ...Object.keys(b)])) walk(a[x], b[x], at + '/' + x, out); else if (JSON.stringify(a) !== JSON.stringify(b)) out.push(at); return out; };
+    const moved = [...walk(parse(t[PED]), parse(after[PED]), '', []), ...walk(parse(t[SPAWN]), parse(after[SPAWN]), '', [])];
+    const allowed = /0x4e97df33$|0x0c928991\/\$[xyz]$|0x0834e1d0$|0x72f469e2$|0x2118c848\/\$[xyz]$/;
+    if (moved.some(x => !allowed.test(x))) bad.push(`${src}: fields other than model, position and heading changed: ${moved.filter(x => !allowed.test(x)).join(' ')}`);
+    const again = K.place({ ...after }, K.START_PLACE[2]); if (Object.keys(again.texts).length) bad.push(`${src}: writing the spot twice changed ${Object.keys(again.texts).join(' ')}`);
+    const off = K.skip(G, t, 'chapter 2', { dropAhead: true }); if (K.PLACED.some(h => h in off.texts) || off.report.place.applied || !off.report.place.was) bad.push(`${src}: without opts.place the player blocks changed or the report lacks who is there`);
+  }
+  const ch3 = K.skip(G, texts('LF'), 'chapter 3', { place: true }); if (ch3.report.place || K.PLACED.some(h => h in ch3.texts)) bad.push('chapter 3 start: place is only for chapter 2');
+  const back = K.rewind(G, texts('CH3A'), 'chapter 2', { place: true }); if (back.report.place || K.PLACED.some(h => h in back.texts)) bad.push('going back to chapter 2: place must not apply');
+  const lost = K.skip(G, Object.fromEntries(Object.entries(texts('LF')).filter(([h]) => h !== SPAWN)), 'chapter 2', { place: true });
+  if (!lost.report.place.error || lost.report.place.applied || K.PLACED.some(h => h in lost.texts)) bad.push('a save without ScriptInitialSpawn: the skip should still run and report why it could not place');
 }
 console.log(bad.length ? `\nskiptest FAILED (${bad.length}):\n  ` + bad.join('\n  ') : '\nskiptest ok');
 process.exitCode = bad.length ? 1 : 0;

@@ -45,7 +45,7 @@ node('money: wallets, home stash, checking and savings tiers, Fix, collapse all'
 py('gamecheck PLAYER: money Fix output', [PLAYER], 'gamecheck.py', 'test/out-story-money-0', 'test/out-story-money-1');
 node('coretest VODKA: every container round-trips', [VODKA], 'coretest.js', VODKA);
 py('gamecheck VODKA: coretest output', [VODKA], 'gamecheck.py', 'out-story-0', 'out-story-1');
-node('skiptest: engine vs the game\'s own saves', [SP, 'H:/GTA6/save-backups/tests-20261202', 'H:/GTA6/save-backups/chapter1-2026-11-30', 'H:/GTA6/save-backups/openworld-2026-11-30'], 'test/skiptest.js');
+node('skiptest: engine vs the game\'s own saves', [SP, 'H:/GTA6/save-backups/tests-20261202', 'H:/GTA6/save-backups/tests-20261210', 'H:/GTA6/save-backups/chapter1-2026-11-30', 'H:/GTA6/save-backups/openworld-2026-11-30'], 'test/skiptest.js');
 node('rewindtest: going back = the forward skip from a new game', ['H:/GTA6/save-backups/larp-saves-20261207-before-ch5', 'H:/GTA6/save-backups/tests-20261202'], 'test/rewindtest.js');
 py('gamecheck: a rewound save', ['H:/GTA6/save-backups/tests-20261202'], 'gamecheck.py', 'test/out-story-rewind-0', 'test/out-story-rewind-1');
 node('mkskip --selftest', [SP], 'test/mkskip.js', '--selftest');

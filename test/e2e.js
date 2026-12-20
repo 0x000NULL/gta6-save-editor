@@ -69,13 +69,13 @@ const files = filesOf(root);
         && /starts by itself/.test(sk.txt) && /Skip past/.test(sk.txt) && !/\b(?=[0-9a-f]*[0-9])[0-9a-f]{8}\b/i.test(sk.txt), 'the preview (simple mode, no hex) says what a skip does not give, to keep a backup, how far it is tested, and that the chapter\'s first mission can start by itself');
       if (sk.drop) ok(sk.drop[0] > 0 && sk.drop[1] > 0 && sk.drop[2] === 0 && sk.drop[3] === sk.drop[1] && sk.drop[4], `records ahead of the story: ${sk.drop[0]} in the save, the ticked box removes ${sk.drop[1]}, unticked ${sk.drop[2]}`);
       else console.log('skip  no records ahead of the story in this save: no checkbox');
-      ok(sk.dirty.length > 0 && sk.dirty.every(h => Object.values(K.BLOCK).includes(h)), 'only story blocks changed: ' + sk.dirty.join(' '));
+      ok(sk.dirty.length > 0 && sk.dirty.every(h => [...Object.values(K.BLOCK), ...K.PLACED].includes(h)), 'only the story blocks and the two player blocks (Lucia at the chapter start) changed: ' + sk.dirty.join(' '));
       const built = await b.evaluate(`(async () => { const { out } = await buildOutputs(), r = {};
         for (const f of ['0', '1']) { let s = ''; for (const x of out.get(STORY.dir + '/' + f)) s += String.fromCharCode(x); r[f] = btoa(s); } return r; })()`);
       const pb0 = new Uint8Array(Buffer.from(built['0'], 'base64')), pb1 = new Uint8Array(Buffer.from(built['1'], 'base64'));
       const srcDir = path.join(root, sk.dir.replace(/^saves\//, '')), open = () => C.openContainer(new Uint8Array(fs.readFileSync(path.join(srcDir, '0'))), new Uint8Array(fs.readFileSync(path.join(srcDir, '1'))));
       const src = open(), G = K.load(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'storyflow.json'), 'utf8')));
-      const r = K.skip(G, Object.fromEntries(src.jsav.entries.map(e => [hex(e.hash), e.text])), 'chapter 2', { ending: 'A', dropAhead: true });
+      const r = K.skip(G, Object.fromEntries(src.jsav.entries.map(e => [hex(e.hash), e.text])), 'chapter 2', { ending: 'A', dropAhead: true, place: true });
       const ec = open(); for (const e of ec.jsav.entries) if (r.texts[hex(e.hash)] !== undefined) e.text = r.texts[hex(e.hash)];
       const u32 = (x, o) => new DataView(x.buffer, x.byteOffset).getUint32(o, true);
       ec.newCompletion = r.report.headerPct; ec.newLabel = r.report.label; ec.newMenuWord = K.menuWord(G, u32(src.b0, 0x154), r.report).word; ec.newTime = u32(pb0, 0x20);
@@ -87,8 +87,24 @@ const files = filesOf(root);
       ok(dd.length === 0, 'flowdiff: the page\'s chapter 2 save has the story fields of the engine\'s own output (' + dd.length + ' differences) ' + dd.slice(0, 5).map(x => x.s).join(' | '));
       ok(engine.jsav.entries.every((e, k) => pagec.jsav.entries[k].text === e.text) && sk.label === r.report.label && Math.abs(sk.pct - r.report.headerPct) < 1e-6, 'every block equal to the engine\'s output; label ' + sk.label + ', story % ' + sk.pct);
       const fields = [...new Set(D.diff(D.read(src), D.read(pagec)).map(x => x.f))];
-      ok(fields.every(f => ['label', 'header +0x154', 'header +0x158', 'header time', 'in progress', 'finished', 'content GUIDs', 'completion', 'tokens', 'persistent flag', 'Discovery', 'DiscoveryOrder', 'stat 702d5a0c', 'stat 88b7a27f', 'stat story %', 'stat total %'].includes(f)), 'against the source only story fields differ: ' + fields.join(', '));
+      ok(fields.every(f => ['label', 'header +0x154', 'header +0x158', 'header time', 'in progress', 'finished', 'content GUIDs', 'completion', 'tokens', 'persistent flag', 'Discovery', 'DiscoveryOrder', 'stat 702d5a0c', 'stat 88b7a27f', 'stat story %', 'stat total %', ...K.PLACED.map(h => 'block ' + h)].includes(f)), 'against the source only story fields and the two player blocks differ: ' + fields.join(', '));
       fs.writeFileSync(path.join(__dirname, 'out-story-skip-0'), pb0); fs.writeFileSync(path.join(__dirname, 'out-story-skip-1'), pb1);
+      // place: the chapter 2 preview offers Lucia at the chapter's own spot (ticked), Apply writes it, unticked leaves the player blocks
+      // alone, Undo puts them back, and the chapter 3 preview has no such box
+      const pl = await b.evaluate(`(() => { ${LOAD} ${MTAB} GIVE = ''; PLACE = true;
+        const ped = () => JSON.parse(storyTexts()[StorySkip.PLACED[0]])['$0x7a47cb05']['$0xe528fe31']['$0x4e97df33'], m0 = ped(), go = n => [...document.querySelectorAll('#pane button')].find(x => x.textContent === 'Start of chapter ' + n);
+        if (!go(2)) return null;
+        go(2).click(); let cb = $('skipbox').querySelector('#placelead'); const shown = !!cb, ticked = shown && cb.checked, said = /Also make Lucia the character you play/.test($('skipbox').innerText) && /The save has \\w+ at x/.test($('skipbox').innerText);
+        cb.checked = false; cb.onchange(); const off = StorySkip.PLACED.some(h => h in PREVIEW.r.texts), flagOff = PREVIEW.r.report.place.applied;
+        cb = $('skipbox').querySelector('#placelead'); cb.checked = true; cb.onchange(); const on = StorySkip.PLACED.every(h => h in PREVIEW.r.texts);
+        [...$('skipbox').querySelectorAll('button')].find(x => x.textContent === 'Apply').click(); const m1 = ped(), msg = $('status').textContent;
+        [...document.querySelectorAll('#pane button')].find(x => x.textContent.startsWith('Undo')).click();
+        const back = ped() === m0 && STORY.docs.filter(d => d.dirty).length === 0;
+        go(3) && go(3).click(); const ch3 = !!PREVIEW && !$('skipbox').querySelector('#placelead'); PREVIEW = null; renderTabs();
+        return { shown, ticked, said, off, flagOff, on, m0, m1, msg, back, ch3 }; })()`);
+      if (!pl) console.log('skip  place case: this save has no "Start of chapter 2"');
+      else ok(pl.shown && pl.ticked && pl.said && !pl.off && !pl.flagOff && pl.on && pl.m1 === 3495461279 && pl.m0 !== pl.m1 && /Lucia is the character you play now/.test(pl.msg) && pl.back && pl.ch3,
+        'chapter 2 preview: Lucia at the start spot is offered and ticked, unticked it writes no player block, Apply makes Lucia the ped model (' + pl.m0 + ' -> ' + pl.m1 + '), Undo restores, chapter 3 has no such box: ' + JSON.stringify(pl));
       // Complete on an offered mission, then Undo: the blocks go back to the loaded text
       const cp = await b.evaluate(`(() => { ${LOAD} ${MTAB}
         const btn = [...document.querySelectorAll('#pane tr.offer button')].find(x => !/^an unnamed/.test(x.closest('tr').children[1].firstChild.textContent)), name = btn.closest('tr').children[1].firstChild.textContent; btn.click();
@@ -343,7 +359,7 @@ const files = filesOf(root);
     // the chapter starts: each equals storyskip's own 'chapter N' (chapter 3 with max money, whose Stats_2 also holds the cash copies)
     const pc = await b.evaluate(`(async () => { const res = [];
       for (const n of ['2', '3', '4', '5']) { ${LOAD} TAB = 0; renderTabs(); GIVE = ''; const money = n === '3', h0 = ${HDR};
-        let want; try { want = StorySkip.skip(skipG(), storyTexts(), 'chapter ' + n, { ending: ENDING, dropAhead: DROP }); } catch (e) { res.push({ n, skip: e.message }); continue; }
+        let want; try { want = StorySkip.skip(skipG(), storyTexts(), 'chapter ' + n, { ending: ENDING, dropAhead: DROP, place: PLACE }); } catch (e) { res.push({ n, skip: e.message }); continue; }
         ${PICK('n', 'money')}
         const box = $('skipbox'), apply = [...box.querySelectorAll('button')].find(x => x.textContent === 'Apply');
         if (!apply) { res.push({ n, refused: box.innerText.slice(0, 200) }); continue; }

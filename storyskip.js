@@ -10,11 +10,13 @@
 //   StorySkip.rewind(G, texts, target, opts) -> like skip, for a target the story is already past (see unwind)
 //   StorySkip.read(G, texts) / verify(G, texts) / play(...) for tests
 // texts = { '<block hash hex>': block text } for at least ScriptFlow d9851844, ScriptGameCompletion 5299e475, ContentTags
-// 8496351d, ScriptContentPersistent c5c89169, Discovery 940e954d, Stats_2 0635cbd9. Only these blocks are ever changed.
+// 8496351d, ScriptContentPersistent c5c89169, Discovery 940e954d, Stats_2 0635cbd9. Only these blocks are ever changed,
+// and with opts.place also PlayerPed e528fe31 and ScriptInitialSpawn ec2a7ce9 (see place).
 // target = content node hex ('A03CE927') | mission id ('mtl_wake') | 'chapter N' | 'end'.
 // opts = { passTarget: deliver the target mission's result too, ending: 'A' | 'B' (Protective Custody code 0 / 1),
 //          epilogue: pass the last 'The End of the Road' after the end (default true for 'end'),
-//          dropAhead: remove completion records still ahead of the story after the skip (aheadOf; complete() takes it too) }
+//          dropAhead: remove completion records still ahead of the story after the skip (aheadOf; complete() takes it too),
+//          place: for 'chapter 2', also make Lucia the active character and put her at the chapter's own start spot }
 // Model (all in research/pso): the runner is runner_sim.Runner (rules R1-R15, behaviours from flowfacts) plus the dd87b432
 // holder-token rule (fullchain.md 2); the planner is fullchain's goalsim (each step: what the next chain step still needs;
 // every world push on that way and ONE content result) plus R16 (a list-B race goes to the world side, raceFirst); the
@@ -619,6 +621,30 @@ function menuWord(G, w, R) {
   return { word: ((w & 0x300ff) | (i === undefined ? w & 0xff00 : i << 8) | p(R.storyPct) << 18 | p(R.totalPct) << 25) >>> 0, known: i !== undefined };
 }
 
+// ------------------------------------------------------------------------------------------------ who and where
+// The active character and the position are saved twice, in PlayerPed (#4e97df33 the ped model as an unsigned hash, #Position,
+// heading #0834e1d0) and in ScriptInitialSpawn (#LastPlayerCharacter the same hash as a signed int32, #LastSavePosition). The
+// game writes both alike; which one places the player on load is not known, so both are written (in the 2026-12-19 load test
+// the game put the player at the motel itself with the spot written and without it: docs/STORY-SKIP.md). Chapter 2's start is the spot
+// where the game leaves Lucia after Home Sweet Home: in its own saves with FlowChapter2 in progress (tests-20261202
+// keep-CHAPTER2-v128-1543, tests-20261210 keep-arm-chapter2-v93 / skiploop1-ch2-v94 / skiploop2-ch2-v94) x, y and heading 130
+// are equal and z is 6.9113 to 6.9116 (the ped settling). A skip from a chapter 1 save leaves Jason where that save had him.
+const PED = 'e528fe31', SPAWN = 'ec2a7ce9', PLAYERS = { 0x072b3ff4: 'Jason', 0xd058819f: 'Lucia' };
+const START_PLACE = { 2: { model: 0xd058819f, pos: ['-2349.977295', '-5532.449219', '6.911500'], heading: '130.000000' } };
+function place(texts, spot) {   // -> { texts: the two blocks' new text (those that differ), was: { who, pos, heading } }
+  if (texts[PED] === undefined || texts[SPAWN] === undefined) throw new Error('the save has no PlayerPed or ScriptInitialSpawn block');
+  const ped = parse(texts[PED]), spawn = parse(texts[SPAWN]);
+  if (JSON.stringify(ped) !== texts[PED] || JSON.stringify(spawn) !== texts[SPAWN]) throw new Error('PlayerPed or ScriptInitialSpawn does not round-trip');
+  const p = unwrap(ped), q = unwrap(spawn)['$0xdee94c27'], at = q && q['$0x2118c848'], pos = p['$0x0c928991'];
+  if (!pos || !at || num(p['$0x4e97df33']) === undefined || num(q['$0x72f469e2']) === undefined) throw new Error('the save has no player position or model in PlayerPed / ScriptInitialSpawn');
+  const m = num(p['$0x4e97df33']) >>> 0, was = { who: PLAYERS[m] || hx(m), pos: ['$x', '$y', '$z'].map(k => String(num(pos[k]))), heading: String(num(p['$0x0834e1d0'])) };
+  p['$0x4e97df33'] = JSON.rawJSON(String(spot.model >>> 0)); q['$0x72f469e2'] = JSON.rawJSON(String(spot.model | 0));
+  ['$x', '$y', '$z'].forEach((k, i) => { pos[k] = JSON.rawJSON(spot.pos[i]); at[k] = JSON.rawJSON(spot.pos[i]); });
+  p['$0x0834e1d0'] = JSON.rawJSON(spot.heading);
+  const res = {}; for (const [h, o] of [[PED, ped], [SPAWN, spawn]]) { const t = JSON.stringify(o); if (t !== texts[h]) res[h] = t; }
+  return { texts: res, was };
+}
+
 // ------------------------------------------------------------------------------------------------ going back
 // What the story graph and the pass hook own in the six blocks (everything else there was written by the missions' own scripts
 // or by play: map discoveries, collectables, script tokens and flags the graph never reads, stats). unwind() puts these parts back as the game's
@@ -674,12 +700,12 @@ function unwind(G, texts) {
 }
 function rewind(G, texts, target, opts = {}) {
   const S0 = read(G, texts), t1 = { ...texts, ...unwind(G, texts) };
-  const r = skip(G, t1, target, { ...opts, dropAhead: false }), after = { ...t1, ...r.texts }, res = {};
+  const r = skip(G, t1, target, { ...opts, dropAhead: false, place: false }), after = { ...t1, ...r.texts }, res = {};
   for (const h of Object.values(BLOCK)) if (after[h] !== texts[h]) res[h] = after[h];
   const S1 = read(G, after), R = r.report;
   R.completionsAdded = S1.completions.filter(c => !S0.completions.includes(c)); R.completionsRemoved = S0.completions.filter(c => !S1.completions.includes(c));
   R.active = [S0.active.size, S1.active.size]; R.finished = [S0.finished.size, S1.finished.size]; R.rewind = true; R.aheadRecords = [];
-  R.awards = []; R.cash = 0;   // the missions replayed up to the target paid out when they were first played
+  delete R.place; R.awards = []; R.cash = 0;   // going back leaves who and where the save has; the missions replayed up to the target paid out when they were first played
   R.notWritten = ['what the missions after the target wrote by their own scripts stays: money, items, vehicles, phone texts, unlocks, script-only tokens and flags', ...R.notWritten];
   return { texts: res, report: R };
 }
@@ -723,7 +749,7 @@ function resolve(G, S, target, opts, ahead) {
   if (t === 'end') return { what: 'end of the story', targets: [G.end], chain: todo, epilogue: opts.epilogue !== false };
   if (m) {
     const c = G.chapters[+m[1] - 1], first = G.chain[c.firstStep];
-    return { what: `start of ${c.title}: ${first.title} on offer`, targets: first.ids, chain: todo.filter(s => s.i < c.firstStep), mission: missionOf(G, first.ids[0]) };
+    return { what: `start of ${c.title}: ${first.title} on offer`, targets: first.ids, chain: todo.filter(s => s.i < c.firstStep), mission: missionOf(G, first.ids[0]), chapter: c.n };
   }
   const ms = missionOf(G, target);
   if (!ms) throw new Error(`unknown target '${target}': give a content node, a mission id, 'chapter N' or 'end'`);
@@ -743,7 +769,15 @@ function skip(G, texts, target, opts = {}) {
   const { r, out } = play(G, S0, { targets: T.targets, chain: T.chain, prefer, epilogue: T.epilogue });
   if (!out.done) throw new Error(`cannot reach ${T.what}: ${out.stall || 'no progress within the step limit'}`);
   if (opts.passTarget && T.mission) passHit(G, r, out, prefer);
-  return write(G, texts, B, S0, r, out, T.what, { ahead: A0, drop: opts.dropAhead });
+  const res = write(G, texts, B, S0, r, out, T.what, { ahead: A0, drop: opts.dropAhead }), spot = START_PLACE[T.chapter];
+  if (spot && !opts.passTarget) {   // a chapter start the game has a known spot for: offered always, written when asked
+    const P = res.report.place = { who: PLAYERS[spot.model], pos: spot.pos, heading: spot.heading, applied: false };
+    try {   // always read, so the preview can say who is there now; written only when asked
+      const pl = place({ ...texts, ...res.texts }, spot); P.was = pl.was;
+      if (opts.place) { Object.assign(res.texts, pl.texts); P.applied = true; P.changed = Object.keys(pl.texts).length > 0; }
+    } catch (e) { P.error = e.message; }
+  }
+  return res;
 }
 function passHit(G, r, out, prefer, code) {   // deliver the result of the target play() reached, then let the flow settle
   const x = out.hit, seen = r.log.length;
@@ -812,6 +846,6 @@ function missions(G, texts) {
   });
 }
 
-return { load, read, verify, play, skip, complete, replay, missions, aheadOf, menuWord, rewind, unwind, startOf, Runner, Search, joaat, PORT, BLOCK };
+return { load, read, verify, play, skip, complete, replay, missions, aheadOf, menuWord, rewind, unwind, startOf, place, START_PLACE, Runner, Search, joaat, PORT, BLOCK, PLACED: [PED, SPAWN] };
 })();
 if (typeof module !== 'undefined') module.exports = StorySkip;

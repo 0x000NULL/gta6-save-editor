@@ -1121,8 +1121,9 @@ function renderMoney(pane) {
 }
 // Story skip (storyskip.js on STORYFLOW): every mission in flow order with its state, and actions that move the story the
 // way the game's flow runner would. A preview comes first; applying replaces only the blocks the engine changed.
-let SKIPG = null, PREVIEW = null, UNDO = null, ENDING = 'A', DROP = true, GIVE;   // GIVE: whose cash gets the skip's award cash ('' nobody)
+let SKIPG = null, PREVIEW = null, UNDO = null, ENDING = 'A', DROP = true, PLACE = true, GIVE;   // GIVE: whose cash gets the skip's award cash ('' nobody); PLACE: chapter 2's start also switches to Lucia at her spot
 const skipG = () => SKIPG || (SKIPG = StorySkip.load(STORYFLOW));
+const skipBlocks = () => [...Object.values(StorySkip.BLOCK), ...StorySkip.PLACED];   // the blocks a skip can change; the preview is only good while they stay as it saw them
 const storyTexts = () => Object.fromEntries(STORY.c.jsav.entries.map((e, k) => [hx(e.hash), STORY.docs[k].result()]));
 const KIND = { storymission: 'story mission', contactmission: 'contact mission', charactermission: 'side job', flowtask: 'task', hangout: 'hangout' };
 const untitled = m => !m.title || /^[0-9a-f]{8}$/.test(m.title);
@@ -1155,14 +1156,14 @@ function storyWhere(G, S, rows) {   // the chapter from the game's own markers: 
 // run(G, texts, opts) with the options as they are at click time (outcome, removing records ahead of the story); a preset adds
 // then (recipe ids run after the skip, inside its Undo) and tested (its how-far-tested note)
 function previewSkip(label, run, chapterStart, self, then, tested) {
-  const G = skipG(), texts = storyTexts(), base = Object.values(StorySkip.BLOCK).map(h => texts[h]);
-  try { const r = run(G, texts, { ending: ENDING, dropAhead: DROP }); const after = { ...texts, ...r.texts }; PREVIEW = { label, run, chapterStart, self, then, tested, r, base, rows: flowRows(G, after), S: StorySkip.read(G, after) }; }
+  const G = skipG(), texts = storyTexts(), base = skipBlocks().map(h => texts[h]);
+  try { const r = run(G, texts, { ending: ENDING, dropAhead: DROP, place: PLACE }); const after = { ...texts, ...r.texts }; PREVIEW = { label, run, chapterStart, self, then, tested, r, base, rows: flowRows(G, after), S: StorySkip.read(G, after) }; }
   catch (e) { PREVIEW = { label, then, err: e.message }; console.warn(e); }
   renderTabs(); $('skipbox')?.scrollIntoView({ block: 'nearest' });
 }
 function applySkip() {
   const P = PREVIEW, texts = storyTexts(); PREVIEW = null;
-  if (Object.values(StorySkip.BLOCK).some((h, i) => texts[h] !== P.base[i])) { status('The save changed after the preview: press the button again.', 'bad'); renderTabs(); return; }
+  if (skipBlocks().some((h, i) => texts[h] !== P.base[i])) { status('The save changed after the preview: press the button again.', 'bad'); renderTabs(); return; }
   UNDO = { texts: {}, after: {}, pct: STORY.c.newCompletion, label: STORY.c.newLabel, word: STORY.c.newMenuWord, what: P.label };
   for (const [h, t] of Object.entries(P.r.texts)) { const k = STORY.c.jsav.entries.findIndex(e => hx(e.hash) === h); UNDO.texts[k] = STORY.docs[k].result(); STORY.docs[k].replace(t); }
   const give = P.r.report.cash > 0 && !P.r.report.rewind && GIVE && !(P.then && P.then.includes('money')) ? pocketEntries().find(e => e.label === GIVE) : null;
@@ -1182,7 +1183,7 @@ function applySkip() {
     STORY.c.newMenuWord = StorySkip.menuWord(skipG(), STORY.c.newMenuWord ?? new DataView(STORY.c.b0.buffer, STORY.c.b0.byteOffset).getUint32(0x154, true), R).word;
   }
   UNDO.pctAfter = STORY.c.newCompletion; UNDO.labelAfter = STORY.c.newLabel; UNDO.wordAfter = STORY.c.newMenuWord;
-  renderConts(); renderTabs(); refreshDirty(); status(`Done: ${P.label}.${rec ? recipeStatus(rec) : ''} Download the edited save to keep it.`, 'ok');
+  renderConts(); renderTabs(); refreshDirty(); status(`Done: ${P.label}.${R.place?.applied ? ` ${R.place.who} is the character you play now, at the chapter's start spot.` : ''}${rec ? recipeStatus(rec) : ''} Download the edited save to keep it.`, 'ok');
 }
 const recipeStatus = (rec, skipped) => (rec.done.length ? ' ' + cap(rec.done.join('; ')) + '.' : '')
   + (rec.failed.length || skipped ? ` Not applied: ${[skipped, ...rec.failed].filter(Boolean).join('; ')}.` : '');
@@ -1200,7 +1201,7 @@ function undoSkip() {   // only while the save is as the skip left it: undoing o
 }
 const SKIP_LIMITS = '<p><b>What a skip does not give.</b> It moves the story and writes what the game writes beside it: the story flow, completion records, story markers, map entries, the pass stats and completion %. The skipped missions themselves never run, so what their own scripts hand out does not arrive: weapons, items, vehicles, properties, phone contacts or texts, unlocks, social or news posts, heist or payment records. The cash the story pays through its own award steps can be added when the save has cash items (the note above says whether it is offered), up to what the game lets one carry. Calls, texts and timers on the way that the next mission did not need are left for the game to deliver after loading.</p>'
   + '<p><b>Keep a backup.</b> Keep the zip you opened, or a copy of the saves folder. VIctory also backs up your current save when you import; larp has no import and makes no backup; VODKA\'s launcher keeps backups on its Saves page.</p>'
-  + '<p><b>How far this is tested.</b> Saves made by this page were loaded in the game (3 December 2026): the end of the story and the starts of chapters 2, 3, 4 and 5, all from chapter 1 saves, one of them with missions marked done by hand. Every one loaded. After the end of the story the game was in its own after-the-finale state and wrote its autosave. The chapter 2 and 3 starts loaded into free roam and the game wrote its autosave, with the right mission in the load menu. The chapter 5 start loaded and the game wrote its autosave. At chapter 4 the chapter\'s first mission started by itself. With an older save beside it, the game opened the edited one. On a skipped chapter 3 save from an earlier build, one more mission result was given in the game and the story moved on. Not tested yet: playing missions yourself after a skip (later missions may expect money, items or unlocks that the skipped ones would have given), and browsers other than Chrome.</p>';
+  + '<p><b>How far this is tested.</b> Saves made by this page were loaded in the game (3 December 2026): the end of the story and the starts of chapters 2, 3, 4 and 5, all from chapter 1 saves, one of them with missions marked done by hand. Every one loaded. After the end of the story the game was in its own after-the-finale state and wrote its autosave. The chapter 2 and 3 starts loaded into free roam and the game wrote its autosave, with the right mission in the load menu. The chapter 5 start loaded and the game wrote its autosave. At chapter 4 the chapter\'s first mission started by itself. A chapter 2 start made with the Lucia box ticked was loaded too (19 December 2026, larp, from a chapter 1 save): the game made Lucia the character you play and started What\'s in the Bag? by itself, with its opening scene. The same skip without the box loaded as Jason in free roam, and the mission did not start. In both loads the game put the player at the motel itself, so the spot saved with her did not decide where she stood. With an older save beside it, the game opened the edited one. On a skipped chapter 3 save from an earlier build, one more mission result was given in the game and the story moved on. Not tested yet: playing missions yourself after a skip (later missions may expect money, items or unlocks that the skipped ones would have given), and browsers other than Chrome.</p>';
 const REWIND_NOTE = '<p><b>Going back.</b> The story is set back to how a new game starts and played forward to here, so the missions'
   + ' up to here are passed again and the ones after it are on offer or still ahead, with their completion records removed.'
   + ' What the later missions handed out stays: money, items, cars, phone texts and unlocks, and anything their own scripts'
@@ -1251,6 +1252,14 @@ function skipBox(G, P) {
       + (DROP ? ` (${R.completionsRemoved.length} of them).` : '.'));
     const p = el('p'); p.append(lab); b.insertBefore(p, b.querySelector('details') || null);
     if (EXPERT) p.append(el('br'), el('span', 'muted', esc(R.aheadRecords.map(c => recName(c) + (R.completionsRemoved.includes(c) ? ' (removed)' : '')).join(', '))));
+  }
+  if (R.place) {   // a chapter start the game has a known spot for: its lead character stands there, a skip from chapter 1 leaves the other one where they were
+    const Q = R.place, lab = el('label', 'note'), cb = el('input'); cb.type = 'checkbox'; cb.checked = PLACE; cb.id = 'placelead';
+    cb.onchange = () => { PLACE = cb.checked; previewSkip(P.label, P.run, P.chapterStart, P.self, P.then, P.tested); };
+    const at = Q.was ? ` The save has ${Q.was.who} at x ${(+Q.was.pos[0]).toFixed(1)}, y ${(+Q.was.pos[1]).toFixed(1)} now.` : '';
+    lab.append(cb, ` Also make ${Q.who} the character you play, saved at the spot the game's own chapter 2 saves have.${at} Tried on one save: with ${Q.who} the game started the chapter's first mission by itself, and as ${Q.who === 'Lucia' ? 'Jason' : 'the other lead'} it stayed in free roam.`);
+    const p = el('p'); p.append(lab); b.insertBefore(p, b.querySelector('details') || null);
+    if (Q.error) p.append(el('br'), el('span', 'bad', esc(`This could not be done: ${plainErr(Q.error)}. The skip itself still can.`)));
   }
   const acts = el('p', 'actions');
   if (changed) acts.append(button('Apply', 'primary', applySkip));

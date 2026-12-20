@@ -81,8 +81,9 @@ Story skip (`storyskip.js`, data `storyflow.json`):
                                       # the new game's Prologue autosave; leaves test/out-story-rewind-{0,1}
     node test/flowdiff.js <dir A> <dir B>   # field-by-field diff of two story saves (folders holding 0 and 1)
     node test/mkskip.js <save dir> <target> H:/GTA6/save-backups/skip-candidates/<name>
-        [--slot SARC00NN] [--label TEXT] [--ending A|B] [--pass] [--no-epilogue] [--drop-ahead]
+        [--slot SARC00NN] [--label TEXT] [--ending A|B] [--pass] [--no-epilogue] [--drop-ahead] [--place]
         # target: content node hex, mission id, 'chapter N' or 'end'; writes only under skip-candidates
+        # --place (target 'chapter 2'): also makes Lucia the character you play, at the chapter's start spot
 
 `storyflow_build.py` reads these from SP: `a47.json`, `wf1/branch/props.json` and `guidinfo.json`,
 `wf1/structure/store2.json`, `wf1/ch2entry/completion_filter.json`, `alltext.pkl`, `eg/fullchain/chain_ch2_end.json`
@@ -92,7 +93,8 @@ whose name has no text. From the repo it reads `research/pso/flowfacts.json`, `f
 
 `test/skiptest.js` reads SP (`eg/editor/saves`, `lt/v94`, `eg/savetruth/listings.json`),
 `H:/GTA6/save-backups/tests-20261202` (keep-* and cand-*-autosave-*), `skip-candidates/_prev-before-engine-fix`,
-`ch2-candidates/play`, the real saves backup above and `H:/GTA6/save-backups/{chapter1,openworld}-2026-11-30`.
+`ch2-candidates/play`, `tests-20261210` (keep-arm-chapter2-v93, skiploop1-ch2-v94, skiploop2-ch2-v94), the real saves backup
+above and `H:/GTA6/save-backups/{chapter1,openworld}-2026-11-30`.
 
 `test/flowdiff.js --selftest` reads SP (`newzip/`, `e2e-saves/`, the Lab Fees save),
 `H:/GTA6/save-backups/{chapter1,openworld}-2026-11-30` and `test-slots`.
