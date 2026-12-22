@@ -15,7 +15,7 @@ load checks passed on the rebuilt story save, and it was unzipped and read again
 game under larp the same day. That one was a chapter 5 start made by `test/mkskip.js` from the Lab Fees save. The
 game then autosaved "Starting From Zero".
 
-VODKA (https://github.com/skuza-oss/vodka) is a fork of larp. It writes the same containers in the same layout. Its
+VODKA is a fork of larp. It writes the same containers in the same layout. Its
 data folder is `%LOCALAPPDATA%\larp\data` (the same one larp uses), or `data` beside `vodka.exe` for a portable
 install. So its `saves` folder is in `data\7952987A` there. Its launcher keeps backups beside `saves`, in
 `saves-backup-v1-<time>\saves`. When you open a folder above `saves`, folders below it named `saves-…` are left out.
