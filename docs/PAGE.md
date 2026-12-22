@@ -29,11 +29,16 @@ In Chrome and Edge, "Open saves folder to write back" opens the folder through t
 edited files then get written over the opened ones and read back. So there's no unzipping. It works the same for
 VIctory, larp and VODKA.
 
+The first write back asks where to save the `… ORIGINAL backup ….zip`. The page saves it there and reads it back
+before it touches the folder. If you cancel, or the backup can't be saved or reads back different, nothing is written.
+A second write back doesn't ask again. The backup stays the save as you first opened it.
+
 ## Before it writes anything
 
 Before anything is written, the page lists what's going to change. It uses the same words the tabs used ("Money:
 Lucia's wallet: 20000 → 5000"). Most lines have an undo. The first download also downloads the save as it was opened
-(`… ORIGINAL backup ….zip`). "Back up original" in the bar does that any time.
+(`… ORIGINAL backup ….zip`). "Back up original" in the bar does that any time, also after a write back. A write back
+still asks for its own backup after a download, because the page can't tell if a download was cancelled.
 
 Every save of build 1.0.2.1 has the things in `gamebuild.py` `SAVE`: the header and document versions,
 `MasterVersion.saveVersion`, and the 82 blocks of the schema. If a save doesn't, you get a warning that names the

@@ -28,7 +28,7 @@ format. There's a longer write-up on my blog:
 PlayStation saves (`sdimg_…` files) can't be opened. They're encrypted with the console's own key.
 
 Before it writes anything, the page lists every change. The first download also gives you a backup of the save as
-you opened it.
+you opened it. A write back asks where to save that backup first, and writes nothing if you cancel.
 
 ## What it can change
 

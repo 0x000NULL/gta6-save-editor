@@ -315,6 +315,72 @@ const files = filesOf(root);
       let refused = false; try { await writeOutputs(hs, new Map([['saves/a/0', new Uint8Array([3])], ['saves/b/0', new Uint8Array([4])]])); } catch (e) { refused = /not in the opened folder/.test(e.message); }
       return [r.map(x => x[1]).join(), [...store.get('saves/a/0')].join(), refused]; })()`);
     ok(wb[0] === 'true,false' && wb[1] === '9,9' && wb[2], 'write back: written and read back, a bad read-back reported, a missing path writes nothing: ' + JSON.stringify(wb));
+    // backup before a write back: the real "Write into the folder" button over a folder kept in memory. A test can't click the
+    // browser's save dialog, so showSaveFilePicker is a stand-in: cancel, full (the disk), spoil (reads back different) or ok.
+    await b.evaluate(`window.__wb = async (mode, steps) => {
+      const real = { pick: window.showSaveFilePicker, err: console.error, url: URL.createObjectURL, click: HTMLAnchorElement.prototype.click };
+      const blobs = [], errs = [], t = { mode, asked: 0, inClick: true, picked: null, writes: 0, names: [] };
+      const store = async x => new Uint8Array(await new Blob([x]).arrayBuffer());
+      try {
+        console.error = e => errs.push(e.message); HTMLAnchorElement.prototype.click = function () { t.names.push(this.download); };
+        URL.createObjectURL = x => { blobs.push(x); return 'blob:test'; };
+        let clicking = false;
+        window.showSaveFilePicker = async o => { t.asked++; t.inClick = t.inClick && clicking; t.name = o.suggestedName;
+          if (t.mode === 'cancel') throw new DOMException('The user aborted a request.', 'AbortError');
+          if (t.during) t.during();
+          let data = new Uint8Array(0);
+          return { createWritable: async () => { let buf; return { write: async x => { if (t.mode === 'full') throw new DOMException('disk full', 'QuotaExceededError'); buf = await store(x); }, close: async () => { data = t.picked = buf; } }; },
+            getFile: async () => new Blob([t.mode === 'spoil' ? data.map((x, i) => i === 40 ? x ^ 1 : x) : data]) }; };
+        t.open = () => { ${LOAD} t.disk = new Map([...FILES].map(([p, v]) => [p, v.slice()])); t.opened = new Map([...FILES].map(([p, v]) => [p, v.slice()]));
+          const disk = t.disk; HANDLES = new Map([...disk.keys()].map(p => [p, { createWritable: async () => { let buf; return { write: async x => { buf = await store(x); }, close: async () => { t.writes++; disk.set(p, buf); } }; }, getFile: async () => new Blob([disk.get(p)]) }])); };
+        t.edit = v => { for (const d of STORY.docs) { if (d.dirty && !t.leaf) continue; if (t.leaf && t.leaf[0] !== d) continue; let hit = t.leaf && t.leaf[1];
+            const walk = n => { if (hit) return; if (n.t === 'o') n.vals.forEach(walk); else if (n.t === 'a') n.items.forEach(walk); else if (/^\\d+$/.test(d.original(n))) hit = n; };
+            walk(d.root); if (hit) { t.leaf = [d, hit]; d.set(hit, String(v)); return; } } };
+        t.press = async text => { renderReview(); const x = [...$('review').querySelectorAll('button')].find(x => x.textContent === text); clicking = true; x.click(); clicking = false;
+          for (let i = 0; i < 1200; i++) { await new Promise(r => setTimeout(r, 25)); if (!/^(Reading|Rebuilding)/.test($('status').textContent)) break; } await new Promise(r => setTimeout(r, 50)); return $('status').textContent; };
+        t.write = () => t.press('Write into the folder');
+        t.same = (a, b) => a.size === b.size && [...a].every(([p, v]) => b.has(p) && b.get(p).length === v.length && v.every((x, i) => x === b.get(p)[i]));
+        t.zipIsOpened = async z => !!z && t.same(await SaveCore.readZip(z), t.opened);
+        t.lastDownload = async () => blobs.length ? new Uint8Array(await blobs[blobs.length - 1].arrayBuffer()) : null;
+        t.blobs = blobs; t.errs = errs; t.open(); t.edit(7);
+        return await steps(t);
+      } catch (e) { return ['test stopped: ' + e.message]; }
+      finally { window.showSaveFilePicker = real.pick; console.error = real.err; URL.createObjectURL = real.url; HTMLAnchorElement.prototype.click = real.click; }
+    }; 1`);
+    for (const [mode, what] of [['cancel', 'backup dialog cancelled'], ['full', 'backup fails, the disk is full'], ['spoil', 'backup reads back different']]) {
+      const r = await b.evaluate(`__wb('${mode}', async t => { const s = await t.write(); return [t.same(t.disk, t.opened), t.writes, t.asked, s, STORY.docs.some(d => d.dirty) && !$('review').hidden && !$('review').inert]; })`);
+      ok(r[0] === true && r[1] === 0 && r[2] === 1 && /nothing was written/.test(r[3]) && r[4], `write back, ${what}: the folder's files are untouched and the edits are still there: ` + JSON.stringify(r));
+    }
+    const kept = await b.evaluate(`__wb('ok', async t => { const s = await t.write(), changed = !t.same(t.disk, t.opened), first = await t.zipIsOpened(t.picked);
+      t.blobs.length = 0; $('bk').click(); const again = await t.zipIsOpened(await t.lastDownload()), n = t.asked, w = t.writes;
+      t.edit(9); await t.write(); const second = [t.asked - n, t.writes - w]; t.leaf = null; t.open(); t.edit(7); await t.write();
+      return { s, changed, asked: n, inClick: t.inClick, name: t.name, first, again, second, afterOpen: t.asked - n }; })`);
+    ok(kept.changed && kept.asked === 1 && kept.inClick && /ORIGINAL backup/.test(kept.name) && kept.first, 'write back: the dialog opens in the click, and the zip saved there is the save as opened: ' + JSON.stringify(kept));
+    ok(kept.again === true, '"Back up original" after a write back downloads the save as opened');
+    ok(kept.second && kept.second[0] === 0 && kept.second[1] > 0 && kept.afterOpen === 1, 'a second write back keeps the first backup and does not ask again; a save opened after it asks again');
+    const dl = await b.evaluate(`__wb('cancel', async t => { await t.press('Download edited save'); const names = t.names.join('|'); renderReview(); const note = $('review').querySelector('.note').textContent; await t.write(); return [names, note, t.asked, t.writes]; })`);
+    ok(/ORIGINAL backup.*edited/.test(dl[0]) && /check that you have the zip/.test(dl[1]) && dl[2] === 1 && dl[3] === 0, 'a download first, then a write back: it still asks for the backup: ' + JSON.stringify(dl));
+    const swap = await b.evaluate(`__wb('ok', async t => { const first = t.disk; t.during = () => { t.during = null; t.open(); }; const s = await t.write(); return [t.same(first, t.opened), t.writes, s]; })`);
+    ok(swap[0] === true && swap[1] === 0 && /another save was opened/.test(swap[2]), 'another save opened while the backup is made: nothing is written: ' + JSON.stringify(swap));
+    // cars on two story saves: a copy of the story save is added under another name. Every changed save gets its car checksums,
+    // not only the one on screen
+    const cars = await b.evaluate(`(async () => { try {
+      const run = async both => { ${LOAD} const at = STORY.dir, more = new Map(FILES); for (const f of ['0', '1', 'manifest']) if (FILES.has(at + '/' + f)) more.set(at.replace(/[^/~]+(?=~)/, 'SARC0099') + '/' + f, FILES.get(at + '/' + f));
+        load(more); const A = CONTS.find(r => r.name.startsWith('SARC0099')), B = CONTS.find(r => r.dir === at);
+        const show = r => { if (STORY !== r) [...$('conts').querySelectorAll('button')].filter(x => x.textContent === 'Edit this save instead')[CONTS.filter(x => x.c.kind === 'story' && x !== STORY).indexOf(r)].click(); if (STORY !== r) throw new Error('could not switch the save on screen'); };
+        const car = r => { show(r); const k = blockIndex('Vehicles'), d = r.docs[k], it = get(blockRoot(d, k).node, '$0x74b31be3').items.find(x => get(get(x, '$0x08ccb621'), '$data')); if (!it) return false;
+          const n = get(get(it, '$0x08ccb621'), '$data').items[64]; d.set(n, String((+d.literal(n) + 1) & 255)); return true; };
+        if (!car(A)) return 'no vehicles'; show(B); if (both) car(B);
+        const { out, changed } = await buildOutputs(), good = r => { const c = SaveCore.openContainer(out.get(r.dir + '/0'), out.get(r.dir + '/1')), e = c.jsav.entries.find(e => nameOf(hx(e.hash)) === 'Vehicles'), d = new Doc(e.text, () => {});
+          const byts = []; const walk = n => { if (n.t === 'o') { if (get(n, '$0x5405a4f4') && get(n, '$0x08ccb621')) byts.push(n); else n.vals.forEach(walk); } else if (n.t === 'a') n.items.forEach(walk); }; walk(d.root);
+          return byts.length > 0 && byts.every(n => { const data = get(get(n, '$0x08ccb621'), '$data'); return d.literal(get(n, '$0x5405a4f4')) === String(SaveCore.crc32(Uint8Array.from(data ? data.items.map(x => +d.literal(x)) : []))); }); };
+        return [changed.length, good(A), good(B), STORY === B]; };
+      return [await run(false), await run(true)]; } catch (e) { return ['test stopped: ' + e.message, '']; } })()`);
+    if (cars[0] === 'no vehicles') console.log('skip  cars on two story saves: no vehicles');
+    else {
+      ok(cars[0].join() === '1,true,true,true', 'a car changed on save A while save B is on screen gets the right checksum (saves changed, A right, B right, B on screen): ' + cars[0]);
+      ok(cars[1] && cars[1].join() === '2,true,true,true', 'cars changed on both saves: both checksums are right: ' + cars[1]);
+    }
     // quick changes on a freshly loaded save: each recipe's button, then the rebuilt save for gamecheck (test/out-story-recipe-*)
     const rc = await b.evaluate(`(async () => { load(new Map(Object.entries(__F).map(([k, v]) => [k, Uint8Array.from(atob(v), c => c.charCodeAt(0))]))); TAB = 0; renderTabs();
       const ids = [...document.querySelectorAll('#pane .quick button[data-recipe]')].map(x => x.dataset.recipe), msgs = {};

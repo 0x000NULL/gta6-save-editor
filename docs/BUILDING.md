@@ -59,7 +59,9 @@ The tests use three saves dirs that hold what they need:
                                               # each chapter start = storyskip's 'chapter N', right after the prologue
                                               # refused here and, from $PRO, = 'chapter 1'; each Undo restores); leaves
                                               # test/out-story-{0,1}, -skip-{0,1}, -recipe-{0,1}, -preset-{0,1},
-                                              # -preset-ch-{0,1} (chapter 3 + money) and -preset-prologue-{0,1}
+                                              # -preset-ch-{0,1} (chapter 3 + money) and -preset-prologue-{0,1}.
+                                              # The backup before a write back is checked with a stand-in for the save
+                                              # dialog: click the real one by hand
     python -I gamecheck.py test/out-story-0 test/out-story-1            # the game's own load checks, run natively
     MONEY=H:/GTA6/save-backups/money-20261216/ours
     PLAYER=H:/GTA6/save-backups/discord-20261216

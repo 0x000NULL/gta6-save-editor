@@ -151,7 +151,7 @@ details.colset .bits{padding:4px 0 14px 26px;font-size:13px}
   <ol id="steps">
     <li><b>Get the save</b><p><b>VIctory:</b> in the game press <b>F1</b> › <b>EXPORT SAVE</b>. The zip lands in <code>Saves</code> beside <code>game_scarlett_master.exe</code>.</p><p><b>larp, VODKA:</b> close the game. The save is the <code>saves</code> folder in <code>Larp\data\7952987A</code> (VODKA: <code>%LOCALAPPDATA%\larp\data\7952987A</code> (portable: <code>data\7952987A</code> beside <code>vodka.exe</code>)); copy it somewhere first as your backup.</p></li>
     <li><b>Edit</b><p>Open the zip or the folder here, change what you like, then press <b>Download edited save</b>.</p></li>
-    <li><b>Put it back</b><p><b>VIctory:</b> put the new zip in <code>Saves</code> and pick it in <b>F1</b> › <b>IMPORT SAVE</b>. VIctory backs up your current save first.</p><p><b>larp, VODKA:</b> with the game closed, unzip the new zip into the folder that holds <code>saves</code> and let it replace the files in <code>saves</code>.</p><p class="rwonly" hidden><b>Quicker, in Chrome or Edge:</b> open the folder with <b>Open saves folder to write back</b>, and the page writes the edited save straight into it (game closed). Either way the page first downloads the save as you opened it, as a backup.</p></li>
+    <li><b>Put it back</b><p><b>VIctory:</b> put the new zip in <code>Saves</code> and pick it in <b>F1</b> › <b>IMPORT SAVE</b>. VIctory backs up your current save first.</p><p><b>larp, VODKA:</b> with the game closed, unzip the new zip into the folder that holds <code>saves</code> and let it replace the files in <code>saves</code>.</p><p class="rwonly" hidden><b>Quicker, in Chrome or Edge:</b> open the folder with <b>Open saves folder to write back</b>, and the page writes the edited save straight into it (game closed). The page backs up the save as you opened it first. A download also downloads that backup. Writing back asks where to save it.</p></li>
   </ol>
   <p class="muted">Stuck, or found a bug? Ask in the <a href="https://discord.gg/JMUHz5CDF3">Discord server</a> or open an <a href="https://github.com/0x000NULL/gta6-save-editor/issues">issue</a>.</p>
 </header>
@@ -548,8 +548,8 @@ function renderGeneric(ctx, node, key, m, depth) {
   return d;
 }
 // Renders one story block (doc) into holder with the schema of its struct.
-function blockRoot(doc, k) {   // the node holding the block's struct, and that struct
-  const r = STORY, e = r.c.jsav.entries[k], h = hx(e.hash), root = doc.root;
+function blockRoot(doc, k, r = STORY) {   // the node holding the block's struct, and that struct
+  const e = r.c.jsav.entries[k], h = hx(e.hash), root = doc.root;
   let n = root.vals[0] && root.vals[0].vals && root.vals[0].vals[0];
   const path = [root.keys[0], root.vals[0].keys[0]];
   if (n && get(n, '$0x45a134ec')) { n = get(n, '$0x45a134ec'); path.push('$0x45a134ec'); }
@@ -573,7 +573,7 @@ function renderBlock(holder, k, opts = {}) {
 let FILES = null;            // Map(path -> Uint8Array) of everything loaded (zip entries or folder files)
 let CONTS = [];              // [{dir, c, docs | words}]
 let STORY = null;
-const blockIndex = name => STORY.c.jsav.entries.findIndex(e => nameOf(hx(e.hash)) === name);
+const blockIndex = (name, r = STORY) => r.c.jsav.entries.findIndex(e => nameOf(hx(e.hash)) === name);
 const docOf = name => { const k = blockIndex(name); return k < 0 ? null : STORY.docs[k]; };
 
 function containersOf(files) {
@@ -586,7 +586,7 @@ function containersOf(files) {
   return [...byDir.values()].filter(x => files.has(`${x.dir}/0`) && files.has(`${x.dir}/1`));
 }
 function load(files) {
-  FILES = files; CONTS = []; STORY = null; PREVIEW = UNDO = null; HANDLES = null; ORIG = null; BACKED = false; $('review').hidden = true;
+  FILES = files; CONTS = []; STORY = null; PREVIEW = UNDO = null; HANDLES = null; ORIG = null; BACKED = KEPT = false; OPENED = new Map(files); $('review').hidden = true;
   const found = containersOf(files);
   if (!found.length) throw new Error('no save containers found (looked for <name>~<16 hex>/vN/0 and /1)');
   for (const f of found) {
@@ -1581,9 +1581,9 @@ function bumpCompletion(d) {
   sdoc.set(r.n, lit); STORY.c.newCompletion = Number(lit);
 }
 // Before a rebuild: every Vehicles entry's crc is the CRC-32 of its bytes.
-function fixVehicleCrcs() {
-  const k = blockIndex('Vehicles'); if (k < 0 || !STORY.docs[k].dirty) return;
-  const doc = STORY.docs[k], list = get(blockRoot(doc, k).node, '$0x74b31be3'); if (!list || list.t !== 'a') return;
+function fixVehicleCrcs(r = STORY) {
+  const k = blockIndex('Vehicles', r); if (k < 0 || !r.docs[k].dirty) return;
+  const doc = r.docs[k], list = get(blockRoot(doc, k, r).node, '$0x74b31be3'); if (!list || list.t !== 'a') return;
   for (const it of list.items) {
     const data = get(get(it, '$0x08ccb621'), '$data'), crc = get(it, '$0x5405a4f4'); if (!crc) continue;
     const bytes = Uint8Array.from(data ? data.items.map(n => Number(doc.literal(n))) : []);
@@ -1633,7 +1633,8 @@ async function fromFolder(list) {
   load(rootAtSaves(files)); LOADED = 'save';
 }
 let LOADED = 'save';
-let ORIG = null, BACKED = false;   // the zip as opened (a folder is zipped from FILES, which is never edited); backed up yet?
+let ORIG = null, BACKED = false, KEPT = false;   // the zip as opened; a backup download was started; a backup was saved and read back
+let OPENED = null;                 // FILES as first opened: a write back changes FILES, so a folder's backup is zipped from this
 let HANDLES = null;                // Map(path -> file handle) when the folder was opened to write back (Chrome, Edge)
 // Opens a folder through the File System Access API so the edited save can be written back into it.
 async function fromFolderRW() {
@@ -1689,7 +1690,23 @@ drop.ondrop = guard(async e => {
 });
 const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
 const saveBlob = (blob, n) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); };
-function backupOriginal() { saveBlob(ORIG || SaveCore.writeZip(FILES), `${LOADED} ORIGINAL backup ${stamp()}.zip`); BACKED = true; }
+const originalZip = () => ORIG || SaveCore.writeZip(OPENED);
+// A download can be cancelled without the page knowing. So before a write back you pick where the backup goes, and it is read back.
+async function keepOriginal() {
+  const opened = OPENED;
+  try {
+    const h = await showSaveFilePicker({ id: 'gta6backup', startIn: 'downloads', suggestedName: `${LOADED} ORIGINAL backup ${stamp()}.zip` });
+    if (OPENED !== opened) throw new Error('another save was opened meanwhile');
+    const want = new Uint8Array(await originalZip().arrayBuffer()), w = await h.createWritable();
+    await w.write(want); await w.close();
+    const got = new Uint8Array(await (await h.getFile()).arrayBuffer());
+    if (got.length !== want.length || got.some((x, i) => x !== want[i])) throw new Error('it read back different');
+  } catch (e) {
+    throw new Error(e.name === 'AbortError' ? 'you did not pick where to save the ORIGINAL backup, so nothing was written' : `the ORIGINAL backup was not saved, so nothing was written (${e.message})`);
+  }
+  if (OPENED === opened) BACKED = KEPT = true;
+}
+function backupOriginal() { saveBlob(originalZip(), `${LOADED} ORIGINAL backup ${stamp()}.zip`); BACKED = true; }
 $('bk').onclick = () => { backupOriginal(); status('The save as you opened it is downloading: keep that zip.', 'ok'); };
 
 // ------------------------------------------------------------------------------------------------- build check
@@ -1778,8 +1795,8 @@ function renderReview() {
   let ok = !BUILDWARN.length;
   if (!ok) { const lab = el('label', 'bad'), cb = el('input'); cb.type = 'checkbox'; cb.onchange = () => { ok = cb.checked; [dl, wr].forEach(b => b && (b.disabled = !ok)); };
     lab.append(cb, ` This save was not written by build ${BUILD.id} (see the warning above). I have a backup; write it anyway.`); const p = el('p'); p.append(lab); box.append(p); }
-  box.append(el('p', 'note', (BACKED ? 'The original was backed up already.' : 'First the save as you opened it downloads as <b>ORIGINAL backup</b>: keep it, it is the way back.')
-    + (HANDLES ? ' <b>Write into the folder</b> replaces the save files in the folder you opened: close the game first.' : '')));
+  box.append(el('p', 'note', (KEPT ? 'The original was backed up already.' : BACKED ? 'A backup of the original was started already: check that you have the zip.' : 'First the save as you opened it downloads as <b>ORIGINAL backup</b>: keep it, it is the way back.')
+    + (HANDLES ? ' <b>Write into the folder</b> ' + (KEPT ? '' : 'first asks where to save that backup, and writes nothing if you cancel. It ') + 'replaces the save files in the folder you opened: close the game first.' : '')));
   const row = el('p'), dl = button('Download edited save', 'primary', () => finish(false)), wr = HANDLES && button('Write into the folder', '', () => finish(true));
   row.append(dl, ' '); if (wr) row.append(wr, ' '); row.append(button('Back', 'ghost', () => { box.hidden = true; }));
   [dl, wr].forEach(b => b && (b.disabled = !ok)); box.append(row);
@@ -1789,8 +1806,8 @@ function renderReview() {
 async function buildOutputs() {
   const changed = CONTS.filter(isDirty);
   const out = new Map(FILES), settingsOnly = new Map();
-  fixVehicleCrcs();
   for (const r of changed) {
+    if (r.c.kind === 'story' && r.docs) fixVehicleCrcs(r);   // every changed story save, not only the one on screen
     if (r.docs && r.c.jsav) r.docs.forEach((d, k) => { const t = d.result(); JSON.parse(t); r.c.jsav.entries[k].text = t; });
     if (r.docs && !r.c.jsav) r.c.raw = new TextEncoder().encode(r.docs[0].result());
     if (r.words) { const raw = r.c.raw.slice(); new Uint8Array(raw.buffer).set(new Uint8Array(r.words.buffer)); r.c.raw = raw; }
@@ -1808,9 +1825,16 @@ async function buildOutputs() {
 }
 $('dl').onclick = () => { if (!CONTS.some(isDirty)) { status('Nothing changed yet.'); return; } renderReview(); };
 const finish = guard(async toFolder => {
+  const opened = OPENED;
+  $('review').inert = true;   // no second click while this one runs
+  try { await writeEdited(toFolder, opened); } finally { $('review').inert = false; }
+});
+async function writeEdited(toFolder, opened) {
+  if (toFolder && !KEPT) await keepOriginal();   // first: the browser only allows the file dialog right after the click
   status('Rebuilding: compressing, encrypting and signing the story save takes a few seconds…');
   await new Promise(ok => setTimeout(ok, 30));
   const { changed, out, settingsOnly } = await buildOutputs();
+  if (OPENED !== opened) throw new Error('another save was opened meanwhile, so nothing was written');
   if (!BACKED) backupOriginal();
   if (toFolder) {
     const files = new Map(changed.flatMap(r => ['0', '1'].map(f => [`${r.dir}/${f}`, (r.c.kind === 'settings' ? settingsOnly : out).get(`${r.dir}/${f}`)])));
@@ -1828,7 +1852,7 @@ const finish = guard(async toFolder => {
   status(`Done: ${changed.map(r => r.name.split('~')[0]).join(', ')} rebuilt and checked.`
     + (changed.some(r => r.c.kind !== 'settings') ? `\nVIctory: put the zip in Saves and pick it in F1 › IMPORT SAVE.\nlarp, VODKA: close the game, then unzip it into ${unzipInto()} and let it replace the files.` : '')
     + (settingsOnly.size ? `\nThe settings zip goes in by hand on all three (VIctory's import never carries settings): with the game closed, unzip it into ${unzipInto()}, for VIctory %LOCALAPPDATA%\\victory\\data\\7952987A.` : ''), 'ok');
-});
+}
 if (window.showDirectoryPicker) { $('rwIn').hidden = false; $('rwIn').onclick = guard(fromFolderRW); document.querySelectorAll('.rwonly').forEach(e => e.hidden = false); }
 </script>
 </body>
