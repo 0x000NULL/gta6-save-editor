@@ -337,7 +337,7 @@ const files = filesOf(root);
             const walk = n => { if (hit) return; if (n.t === 'o') n.vals.forEach(walk); else if (n.t === 'a') n.items.forEach(walk); else if (/^\\d+$/.test(d.original(n))) hit = n; };
             walk(d.root); if (hit) { t.leaf = [d, hit]; d.set(hit, String(v)); return; } } };
         t.press = async text => { renderReview(); const x = [...$('review').querySelectorAll('button')].find(x => x.textContent === text); clicking = true; x.click(); clicking = false;
-          for (let i = 0; i < 1200; i++) { await new Promise(r => setTimeout(r, 25)); if (!/^(Reading|Rebuilding)/.test($('status').textContent)) break; } await new Promise(r => setTimeout(r, 50)); return $('status').textContent; };
+          for (let i = 0; i < 1200; i++) { await new Promise(r => setTimeout(r, 25)); if (!$('review').inert && !/^(Reading|Rebuilding)/.test($('status').textContent)) break; } await new Promise(r => setTimeout(r, 50)); return $('status').textContent; };
         t.write = () => t.press('Write into the folder');
         t.same = (a, b) => a.size === b.size && [...a].every(([p, v]) => b.has(p) && b.get(p).length === v.length && v.every((x, i) => x === b.get(p)[i]));
         t.zipIsOpened = async z => !!z && t.same(await SaveCore.readZip(z), t.opened);
@@ -370,7 +370,7 @@ const files = filesOf(root);
       ok(r[0] === true && r[1] === 0 && /another save was opened/.test(r[2]) && r[3] === false && r[4], `another save opened ${what}: nothing is written, and the new save has no backup yet: ` + JSON.stringify(r));
     }
     const late = await b.evaluate(`__wb('ok', async t => { let n = 0; t.writing = () => { if (!n++) t.open(); }; const s = await t.write(); return [t.same(FILES, t.opened), n > 0, s]; })`);
-    ok(late[0] === true && late[1], 'another save opened while the folder is written: the page holds the new save as it was opened: ' + JSON.stringify(late));
+    ok(late[0] === true && late[1] && /^Done/.test(late[2]), 'another save opened while the folder is written: the page holds the new save as it was opened: ' + JSON.stringify(late));
     // cars on two story saves: a copy of the story save is added under another name. Every changed save gets its car checksums,
     // not only the one on screen
     const cars = await b.evaluate(`(async () => { try {
