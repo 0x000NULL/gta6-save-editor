@@ -33,6 +33,12 @@ The first write back asks where to save the `… ORIGINAL backup ….zip`. The p
 before it touches the folder. If you cancel, or the backup can't be saved or reads back different, nothing is written.
 A second write back doesn't ask again. The backup stays the save as you first opened it.
 
+If a write stops partway, or a file reads back different, the save may not load. The page names the files it replaced,
+and the folder to unzip the ORIGINAL backup into. It goes by the folder you opened, so it's right for a copy too. You
+can also write again: the next write covers those files too, even if you undid the change. If you open the folder again
+and it doesn't load, the page keeps the save it had, with your changes and the original.
+If the very first file can't be written, the page says that nothing was written.
+
 ## Before it writes anything
 
 Before anything is written, the page lists what's going to change. It uses the same words the tabs used ("Money:

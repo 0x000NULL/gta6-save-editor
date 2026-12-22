@@ -586,18 +586,21 @@ function containersOf(files) {
   return [...byDir.values()].filter(x => files.has(`${x.dir}/0`) && files.has(`${x.dir}/1`));
 }
 function load(files) {
-  FILES = files; CONTS = []; STORY = null; PREVIEW = UNDO = null; HANDLES = null; ORIG = null; BACKED = KEPT = false; OPENED = new Map(files); $('review').hidden = true;
-  const found = containersOf(files);
-  if (!found.length) throw new Error('no save containers found (looked for <name>~<16 hex>/vN/0 and /1)');
+  // Every container is opened before the page lets go of the save it has: after a write that failed, the folder itself may
+  // not open, and the way back, the edits and the original are only here.
+  const conts = [], found = containersOf(files);
+  const fail = why => { throw new Error(TORN.size ? `${why}. The save from before is still open on this page. Its last write into the folder failed. ${tornText(TORN)}` : why); };
+  if (!found.length) fail('no save containers found (looked for <name>~<16 hex>/vN/0 and /1)');
   for (const f of found) {
-    let c; try { c = SaveCore.openContainer(files.get(`${f.dir}/0`), files.get(`${f.dir}/1`)); } catch (e) { throw new Error(`${f.dir}/0: ${e.message}`); }
+    let c; try { c = SaveCore.openContainer(files.get(`${f.dir}/0`), files.get(`${f.dir}/1`)); } catch (e) { fail(`${f.dir}/0: ${e.message}`); }
     const rec = { ...f, c };
     if (c.jsav) rec.docs = c.jsav.entries.map(e => new Doc(e.text, refreshDirty));
     else if (c.kind === 'settings') rec.docs = [new Doc(new TextDecoder().decode(c.raw), refreshDirty)];
     else rec.words = new Uint32Array(c.raw.buffer.slice(c.raw.byteOffset, c.raw.byteOffset + (c.raw.length & ~3)));
     rec.words0 = rec.words && rec.words.slice();
-    CONTS.push(rec);
+    conts.push(rec);
   }
+  FILES = files; CONTS = conts; PREVIEW = UNDO = null; HANDLES = null; ORIG = null; BACKED = KEPT = false; OPENED = new Map(files); TORN = new Map(); $('review').hidden = true;
   // the game opens the story save with the newest header time (blob 0 +0x20), so that is the one to edit
   STORY = CONTS.filter(r => r.c.kind === 'story').sort((a, b) => saveTime(b) - saveTime(a))[0] || null;
   $('barname').textContent = STORY ? (STORY.c.label || STORY.name.split('~')[0]) : 'save';
@@ -611,8 +614,8 @@ function refreshDirty() {
   document.querySelectorAll('#blocks div[data-k]').forEach(e => e.classList.toggle('dirty', STORY.docs[+e.dataset.k].dirty));
   const n = STORY ? STORY.docs.filter(d => d.dirty).length : 0, other = CONTS.filter(r => r !== STORY && isDirty(r)).length;
   const any = CONTS.some(isDirty);
-  $('dlmsg').textContent = any ? `unsaved changes in ${n + other} part${n + other === 1 ? '' : 's'} of the save` : 'no changes yet';
-  $('dlmsg').className = any ? 'ok' : 'muted'; $('dl').disabled = !any;
+  $('dlmsg').textContent = TORN.size ? 'the last write into the folder failed' : any ? `unsaved changes in ${n + other} part${n + other === 1 ? '' : 's'} of the save` : 'no changes yet';
+  $('dlmsg').className = TORN.size ? 'bad' : any ? 'ok' : 'muted'; $('dl').disabled = !any && !TORN.size;
 }
 function renderConts() {
   const box = $('conts'); box.innerHTML = '';
@@ -1636,6 +1639,7 @@ let LOADED = 'save';
 let ORIG = null, BACKED = false, KEPT = false;   // the zip as opened; a backup download was started; a backup was saved and read back
 let OPENED = null;                 // FILES as first opened: a write back changes FILES, so a folder's backup is zipped from this
 let HANDLES = null;                // Map(path -> file handle) when the folder was opened to write back (Chrome, Edge)
+let TORN = new Map();              // files a failed write back left new or broken (path -> how); the next good one writes them all again
 // Opens a folder through the File System Access API so the edited save can be written back into it.
 async function fromFolderRW() {
   const dir = await showDirectoryPicker({ id: 'gta6saves', mode: 'readwrite' }), list = [];
@@ -1644,18 +1648,25 @@ async function fromFolderRW() {
   const files = new Map(), handles = new Map();
   for (const [q, h] of list) { files.set(q, new Uint8Array(await (await h.getFile()).arrayBuffer())); handles.set(q, h); }
   load(rootAtSaves(files)); HANDLES = rootAtSaves(handles); LOADED = dir.name;
+  // where the backup zip goes back in: what rootAtSaves cut off the paths is the way from the opened folder to the one that holds saves
+  const [p, h] = [...HANDLES][0], cut = list.find(x => x[1] === h)[0].slice(0, -p.length).split('/').filter(Boolean);
+  TORN.place = !cut.length ? `the folder that holds the ${dir.name} folder you opened` : cut.length === 1 ? `the ${dir.name} folder you opened` : `${cut.slice(1).join('\\')}, inside the ${dir.name} folder you opened`;
 }
 // Writes each file over the one of the same path in the opened folder, then reads it back. Nothing is written unless every
-// path is already there (the game's own files: an edit never adds files).
+// path is already there (the game's own files: an edit never adds files). A file is only replaced when it is closed, so an
+// error carries the files replaced before it, and the one that was being closed.
 async function writeOutputs(handles, files) {
   const missing = [...files.keys()].filter(p => !handles.has(p));
   if (missing.length) throw new Error('not in the opened folder: ' + missing.join(', '));
-  const report = [];
-  for (const [p, b] of files) {
-    const w = await handles.get(p).createWritable(); await w.write(b); await w.close();
-    const back = new Uint8Array(await (await handles.get(p).getFile()).arrayBuffer());
-    report.push([p, back.length === b.length && back.every((x, i) => x === b[i])]);
-  }
+  const report = [], replaced = []; let closing = '';
+  try {
+    for (const [p, b] of files) {
+      const w = await handles.get(p).createWritable(); await w.write(b);
+      closing = p; await w.close(); closing = ''; replaced.push(p);
+      const back = new Uint8Array(await (await handles.get(p).getFile()).arrayBuffer());
+      report.push([p, back.length === b.length && back.every((x, i) => x === b[i])]);
+    }
+  } catch (e) { throw Object.assign(new Error(e.message, { cause: e }), { replaced, closing }); }
   return report;
 }
 // larp has no import: its download is unzipped by hand over the saves folder. So a folder opened one or more levels
@@ -1670,6 +1681,12 @@ function rootAtSaves(files) {
 function unzipInto() {
   const tops = [...new Set([...FILES.keys()].map(p => p.split('/')[0]))];
   return tops.every(t => /^(saves|storage)$/i.test(t)) ? 'the folder that holds saves (Larp\\data\\7952987A; VODKA: %LOCALAPPDATA%\\larp\\data\\7952987A, or data\\7952987A beside vodka.exe)' : `the folder that holds ${tops.join(', ')}`;
+}
+// After a write back that failed: what may be half new, and the way back. The place comes from the folder
+// that was opened, not from the games' own folders: it can be a copy or a backup.
+function tornText(torn) {
+  const list = how => { const p = [...torn].filter(x => x[1] === how).map(x => x[0]); return p.length ? `${how}: ${p.join(', ')}. ` : ''; };
+  return `${list('Already replaced')}${list('Maybe replaced')}${list('Reads back different')}The save may not load like this. Close the game, unzip the ORIGINAL backup zip into ${torn.place}, and let it replace the files.`;
 }
 const guard = f => async (...a) => { try { status('Reading…'); await f(...a); } catch (e) { status('Could not do that: ' + e.message, 'bad'); console.error(e); } };
 $('zipIn').onchange = guard(() => fromZip($('zipIn').files[0]));
@@ -1786,19 +1803,20 @@ function changeGroups() {
 }
 function renderReview() {
   const box = $('review'), groups = changeGroups(); box.innerHTML = '';
-  if (!groups.length) { box.hidden = true; status('Nothing changed any more.'); return; }
+  if (!groups.length && !TORN.size) { box.hidden = true; status('Nothing changed any more.'); return; }
   box.append(el('h3', '', 'Check what changes'));
   const li = x => { const e = el('li', '', x.text); if (x.undo) e.append(button('undo', 's', () => { x.undo(); renderTabs(); refreshDirty(); renderReview(); }));
     if (x.sub) { const d = el('details'); d.append(el('summary', 'muted', 'show them'), ul(x.sub)); e.append(d); } return e; };
   const ul = xs => { const u = el('ul'); xs.forEach(x => u.append(li(x))); return u; };
   for (const g of groups) { box.append(el('p', '', `<b>${esc(g.who)}</b>`), ul(g.lines)); }
+  if (TORN.size) box.append(el('p', 'bad', `The last write into the folder failed. ${esc(tornText(TORN))} Or try <b>Write into the folder</b> again: it writes these files too.`));
   let ok = !BUILDWARN.length;
   if (!ok) { const lab = el('label', 'bad'), cb = el('input'); cb.type = 'checkbox'; cb.onchange = () => { ok = cb.checked; [dl, wr].forEach(b => b && (b.disabled = !ok)); };
     lab.append(cb, ` This save was not written by build ${BUILD.id} (see the warning above). I have a backup; write it anyway.`); const p = el('p'); p.append(lab); box.append(p); }
   box.append(el('p', 'note', (KEPT ? 'The original was backed up already.' : BACKED ? 'A backup of the original was started already: check that you have the zip.' : 'First the save as you opened it downloads as <b>ORIGINAL backup</b>: keep it, it is the way back.')
     + (HANDLES ? ' <b>Write into the folder</b> ' + (KEPT ? '' : 'first asks where to save that backup, and writes nothing if you cancel. It ') + 'replaces the save files in the folder you opened: close the game first.' : '')));
   const row = el('p'), dl = button('Download edited save', 'primary', () => finish(false)), wr = HANDLES && button('Write into the folder', '', () => finish(true));
-  row.append(dl, ' '); if (wr) row.append(wr, ' '); row.append(button('Back', 'ghost', () => { box.hidden = true; }));
+  if (groups.length) row.append(dl, ' '); if (wr) row.append(wr, ' '); row.append(button('Back', 'ghost', () => { box.hidden = true; }));
   [dl, wr].forEach(b => b && (b.disabled = !ok)); box.append(row);
   box.hidden = false; box.scrollIntoView({ block: 'nearest' });
 }
@@ -1823,13 +1841,17 @@ async function buildOutputs() {
   }
   return { changed, out, settingsOnly };
 }
-$('dl').onclick = () => { if (!CONTS.some(isDirty)) { status('Nothing changed yet.'); return; } renderReview(); };
+$('dl').onclick = () => { if (!CONTS.some(isDirty) && !TORN.size) { status('Nothing changed yet.'); return; } renderReview(); };
 const finish = guard(async toFolder => {
-  const opened = OPENED;
+  const opened = OPENED, torn = TORN, before = TORN.size;   // another save can be opened while this one is written
   $('review').inert = true;   // no second click while this one runs
-  try { await writeEdited(toFolder, opened); } finally { $('review').inert = false; }
+  try { await writeEdited(toFolder, opened, torn); } catch (e) {
+    if (OPENED === opened && KEPT) renderReview();   // it says what a next write does, and that has changed
+    if (!torn.size) throw e;
+    throw new Error(`${before ? e.message.replace('nothing was written', 'nothing more was written') : e.message}. ${tornText(torn)}`, { cause: e });
+  } finally { $('review').inert = false; if (OPENED === opened) refreshDirty(); }
 });
-async function writeEdited(toFolder, opened) {
+async function writeEdited(toFolder, opened, torn) {
   if (toFolder && !KEPT) await keepOriginal();   // first: the browser only allows the file dialog right after the click
   status('Rebuilding: compressing, encrypting and signing the story save takes a few seconds…');
   await new Promise(ok => setTimeout(ok, 30));
@@ -1838,12 +1860,19 @@ async function writeEdited(toFolder, opened) {
   if (!BACKED) backupOriginal();
   if (toFolder) {
     const files = new Map(changed.flatMap(r => ['0', '1'].map(f => [`${r.dir}/${f}`, (r.c.kind === 'settings' ? settingsOnly : out).get(`${r.dir}/${f}`)])));
-    const mine = FILES;   // another save can be opened while this one is written
-    const rep = await writeOutputs(HANDLES, files), bad = rep.filter(x => !x[1]);
-    if (bad.length) { status(`Written, but ${bad.map(x => x[0]).join(', ')} read back different: put the ORIGINAL backup zip back (unzip it into the folder you opened).`, 'bad'); return; }
+    const mine = FILES, undone = [...torn.keys()].filter(p => !files.has(p));   // left new by a failed write, and undone since: the old bytes go back
+    for (const p of undone) files.set(p, mine.get(p));
+    const rep = await writeOutputs(HANDLES, files).catch(e => {
+      const { replaced = [], closing } = e;
+      if (closing && !torn.has(closing)) torn.set(closing, 'Maybe replaced');
+      for (const p of replaced) torn.set(p, 'Already replaced');
+      throw new Error(replaced.length || closing ? `the write stopped partway (${e.message})` : e.replaced ? `the first file could not be written, so nothing was written (${e.message})` : e.message, { cause: e });
+    });
+    if (rep.some(x => !x[1])) { for (const [p, same] of rep) torn.set(p, same ? 'Already replaced' : 'Reads back different'); throw new Error('not every file reads back as it was written'); }
+    torn.clear();
     for (const [p, b] of files) mine.set(p, b);   // the folder now holds these: a further edit starts from them
     $('review').hidden = true;
-    status(`Done: ${changed.map(r => r.name.split('~')[0]).join(', ')} written into the folder and read back (${files.size} files). Start the game: it opens the edited save.`, 'ok');
+    status(`Done: ${changed.map(r => r.name.split('~')[0]).join(', ') || 'the save'} written into the folder and read back (${files.size} file${files.size === 1 ? '' : 's'}).${undone.length ? ` Also put back: ${undone.join(', ')}.` : ''} Start the game${changed.length ? ': it opens the edited save' : ''}.`, 'ok');
     return;
   }
   const name = `${LOADED} edited ${stamp()}.zip`;

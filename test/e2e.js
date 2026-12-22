@@ -319,7 +319,7 @@ const files = filesOf(root);
     // browser's save dialog, so showSaveFilePicker is a stand-in: cancel, full (the disk), spoil (reads back different) or ok.
     await b.evaluate(`window.__wb = async (mode, steps) => {
       const real = { pick: window.showSaveFilePicker, err: console.error, url: URL.createObjectURL, click: HTMLAnchorElement.prototype.click };
-      const blobs = [], errs = [], t = { mode, asked: 0, inClick: true, picked: null, writes: 0, names: [] };
+      const blobs = [], errs = [], t = { mode, asked: 0, inClick: true, picked: null, writes: 0, tries: 0, done: [], names: [] };
       const store = async x => new Uint8Array(await new Blob([x]).arrayBuffer());
       try {
         console.error = e => errs.push(e.message); HTMLAnchorElement.prototype.click = function () { t.names.push(this.download); };
@@ -332,7 +332,16 @@ const files = filesOf(root);
           return { createWritable: async () => { let buf; return { write: async x => { if (t.mode === 'full') throw new DOMException('disk full', 'QuotaExceededError'); buf = await store(x); }, close: async () => { data = t.picked = buf; if (t.saving) t.saving(); } }; },
             getFile: async () => new Blob([t.mode === 'spoil' ? data.map((x, i) => i === 40 ? x ^ 1 : x) : data]) }; };
         t.open = () => { ${LOAD} t.disk = new Map([...FILES].map(([p, v]) => [p, v.slice()])); t.opened = new Map([...FILES].map(([p, v]) => [p, v.slice()]));
-          const disk = t.disk; HANDLES = new Map([...disk.keys()].map(p => [p, { createWritable: async () => { let buf; return { write: async x => { buf = await store(x); }, close: async () => { t.writes++; disk.set(p, buf); if (t.writing) t.writing(); } }; }, getFile: async () => new Blob([disk.get(p)]) }])); };
+          const disk = t.disk; t.handle = p => ({ kind: 'file', createWritable: async () => { let buf; const n = ++t.tries, bad = how => { if (t.fail === how + n) throw new DOMException('disk full', 'QuotaExceededError'); };
+              return { write: async x => { bad('write'); buf = await store(x); }, close: async () => { bad('close'); t.writes++; disk.set(p, t.fail === 'spoil' + n ? buf.map((x, i) => i === 40 ? x ^ 1 : x) : buf); t.done.push(p); if (t.writing) t.writing(); } }; }, getFile: async () => new Blob([disk.get(p)]) }); HANDLES = new Map([...disk.keys()].map(p => [p, t.handle(p)])); };
+        // the same save opened through the real "Open saves folder to write back": the folder at.split('/')[0], with the save's files below at
+        t.pick = async (at, only = '') => { t.leaf = null; t.open(); const top = { dirs: new Map(), files: new Map() }, name = at.split('/')[0], pick = window.showDirectoryPicker;
+          for (const p of t.disk.keys()) { const own = p.replace(/^saves\\//, ''); if (!own.startsWith(only)) { t.opened.delete(p); continue; } let d = top; const way = [...at.split('/').slice(1), ...own.slice(only.length).split('/')], f = way.pop();
+            for (const x of way) { if (!d.dirs.has(x)) d.dirs.set(x, { dirs: new Map(), files: new Map() }); d = d.dirs.get(x); } d.files.set(f, t.handle(p)); }
+          const dir = d => ({ kind: 'directory', entries: async function* () { for (const [n, x] of d.dirs) yield [n, dir(x)]; yield* d.files; } });
+          const open = async (top, f) => { window.showDirectoryPicker = async () => Object.assign(dir(top), { name }); try { await f(); } finally { window.showDirectoryPicker = pick; } };
+          t.again = async empty => { await open(empty ? { dirs: new Map(), files: new Map() } : top, guard(fromFolderRW)); return $('status').textContent; };   // the same folder as it is now, or a wrong one
+          await open(top, fromFolderRW); };
         t.edit = v => { for (const d of STORY.docs) { if (d.dirty && !t.leaf) continue; if (t.leaf && t.leaf[0] !== d) continue; let hit = t.leaf && t.leaf[1];
             const walk = n => { if (hit) return; if (n.t === 'o') n.vals.forEach(walk); else if (n.t === 'a') n.items.forEach(walk); else if (/^\\d+$/.test(d.original(n))) hit = n; };
             walk(d.root); if (hit) { t.leaf = [d, hit]; d.set(hit, String(v)); return; } } };
@@ -371,6 +380,53 @@ const files = filesOf(root);
     }
     const late = await b.evaluate(`__wb('ok', async t => { let n = 0; t.writing = () => { if (!n++) t.open(); }; const s = await t.write(); return [t.same(FILES, t.opened), n > 0, s]; })`);
     ok(late[0] === true && late[1] && /^Done/.test(late[2]), 'another save opened while the folder is written: the page holds the new save as it was opened: ' + JSON.stringify(late));
+    // a write that fails: the page says what was replaced, and where the backup goes back in, whatever folder was opened
+    const failed = (fail, at, more = '', only = '') => b.evaluate(`__wb('ok', async t => { await t.pick('${at}', '${only}'); t.edit(7); t.fail = '${fail}'; ${more}
+      const disk = t.disk, opened = t.opened, s = await t.write(), zip = await SaveCore.readZip(t.picked);
+      return { s, done: t.done.map(p => p.replace(/^saves\\//, '')), tries: t.tries, writes: t.writes, same: t.same(disk, opened), zip: [...zip.keys()][0], zipped: zip.size === opened.size }; })`);
+    const wayBack = place => `The save may not load like this. Close the game, unzip the ORIGINAL backup zip into ${place}, and let it replace the files.`, live = /Larp|LOCALAPPDATA|vodka/i;
+    const own = await b.evaluate(`__wb('ok', async t => STORY.dir.replace(/^saves\\//, '').split('/')[0])`);
+    for (const [at, place, what, zip, only] of [['saves', 'the folder that holds the saves folder you opened', 'saves itself', 'saves/'], ['7952987A/saves', 'the 7952987A folder you opened', 'the folder above saves', 'saves/'],
+      ['data/7952987A/saves', '7952987A, inside the data folder you opened', 'two folders above saves', 'saves/'], ['saves-backup-v1-9/saves', 'the saves-backup-v1-9 folder you opened', 'a backup folder', 'saves/'],
+      ['00007952987a', 'the folder that holds the 00007952987a folder you opened', 'a folder below saves', '00007952987a/'], [own, `the folder that holds the ${own} folder you opened`, 'one container', own + '/', own + '/']]) {
+      const half = await failed('write2', at, '', only);
+      ok(half.tries === 2 && half.writes === 1 && half.zipped && half.zip.startsWith(zip) && /the write stopped partway \(disk full\)\. Already replaced: /.test(half.s) && half.s.includes(`${half.done[0].slice((only || '').length)}. ${wayBack(place)}`)
+        && !/Maybe|Reads back/.test(half.s) && !live.test(half.s), `write back stops at the second file, opened ${what}: the replaced file and the way back are named: ` + JSON.stringify(half));
+      const bad = await failed('spoil1', at, '', only);
+      ok(/not every file reads back as it was written\. .*Reads back different: \S+\/0\. The save/.test(bad.s) && bad.s.includes(wayBack(place)) && !live.test(bad.s), `write back reads back different, opened ${what}: the way back is named: ` + JSON.stringify(bad.s));
+    }
+    const none = await failed('write1', 'saves');
+    ok(none.writes === 0 && none.same && /nothing was written \(disk full\)$/.test(none.s), 'write back fails at the first file: nothing was written: ' + JSON.stringify(none.s));
+    const closing = await failed('close1', 'saves');
+    ok(!/nothing was written|Already replaced/.test(closing.s) && /Maybe replaced: saves\/.*\/0\. The save may not load/.test(closing.s), 'write back fails while the first file is closed: it may be replaced: ' + JSON.stringify(closing.s));
+    const other2 = await failed('write2', 'saves', 'let n = 0; t.writing = () => { if (!n++) t.open(); };');
+    ok(/stopped partway/.test(other2.s) && other2.s.includes(wayBack('the folder that holds the saves folder you opened')), 'another save opened before the write stops: the way back is still for the first one: ' + JSON.stringify(other2.s));
+    // after a failed write: a retry that fails keeps the way back, and one that works leaves no half-new container, undone changes included
+    for (const first of ['write2', 'spoil1']) {
+      const again = await b.evaluate(`__wb('ok', async t => { await t.pick('saves'); t.edit(7); t.fail = '${first}'; await t.write(); const hit = t.done[0]; t.fail = 'write' + (t.tries + 1); const s = await t.write(), n = t.asked; t.fail = ''; const end = await t.write();
+        const own = STORY.dir, c = SaveCore.openContainer(t.disk.get(own + '/0'), t.disk.get(own + '/1')); return { s, hit, n, end, good: c.jsav.entries.some((e, i) => e.text !== STORY.docs[i].orig), torn: TORN.size }; })`);
+      ok(/nothing more was written \(disk full\)\. Already replaced|nothing more was written \(disk full\)\. .*Reads back different/.test(again.s) && again.s.includes(again.hit) && again.s.includes(wayBack('the folder that holds the saves folder you opened')) && again.n === 1
+        && /^Done/.test(again.end) && again.good && again.torn === 0, `write back failed (${first}), and the next try fails at its first file: the way back is still there, and a third try puts it right: ` + JSON.stringify(again));
+    }
+    // the folder opened again after a write that stopped partway: it doesn't load, and the page keeps the save it had
+    const reopen = await b.evaluate(`__wb('ok', async t => { await t.pick('saves'); t.edit(7); t.fail = 'write2'; await t.write(); t.fail = '';
+      const box = $('review').textContent, bar = $('dlmsg').textContent, torn = await t.again(), wrong = await t.again(true), kept = STORY.docs.some(d => d.dirty) && TORN.size === 1;
+      t.blobs.length = 0; $('bk').click(); const orig = await t.zipIsOpened(await t.lastDownload()), end = await t.write(), good = await t.again();
+      return { box: /The last write into the folder failed/.test(box) && !/first asks where/.test(box), bar, torn, wrong, kept, orig, asked: t.asked, end, good, left: TORN.size, bar2: $('dlmsg').textContent }; })`);
+    ok(reopen.box && /last write into the folder failed/.test(reopen.bar), 'a failed write: the review and the bar say so right away: ' + JSON.stringify(reopen.bar));
+    for (const [s, why] of [[reopen.torn, /does not match/], [reopen.wrong, /no save containers found/]]) ok(why.test(s) && /still open on this page/.test(s) && s.includes(wayBack('the folder that holds the saves folder you opened')),
+      'a failed write, then a folder that does not load: the way back is named again: ' + JSON.stringify(s));
+    ok(reopen.kept && reopen.orig && reopen.asked === 1 && /^Done/.test(reopen.end) && /^Loaded/.test(reopen.good) && reopen.left === 0 && reopen.bar2 === 'no changes yet',
+      'the edits and the original are still there, a new write puts the folder right, and it loads: ' + JSON.stringify(reopen));
+    const undone = await b.evaluate(`__wb('ok', async t => { await t.pick('saves'); t.edit(7); t.fail = 'write2'; await t.write(); const broken = !t.same(t.disk, t.opened); t.fail = '';
+      STORY.docs.forEach(d => d.dirty && d.reset()); renderReview(); const note = $('review').textContent, can = !$('dl').disabled && !$('review').hidden, s = await t.write(); return { broken, can, note: /The last write into the folder failed/.test(note), dl: /Download edited save/.test(note), s, same: t.same(t.disk, t.opened), after: $('dl').disabled }; })`);
+    ok(undone.broken && undone.can && undone.note && !undone.dl && /^Done: the save .*Also put back: /.test(undone.s) && undone.same && undone.after, 'a failed write, then every change undone: a write puts the opened files back: ' + JSON.stringify(undone));
+    const two = await b.evaluate(`__wb('ok', async t => { await t.pick('saves'); const o = CONTS.find(r => r !== STORY && r.docs && r.c.kind === 'settings'); if (!o) return null; t.edit(7);
+      const d = o.docs[0]; let hit; const walk = n => { if (hit) return; if (n.t === 'o') n.vals.forEach(walk); else if (n.t === 'a') n.items.forEach(walk); else if (n.t === 'b') hit = n; }; walk(d.root); d.set(hit, d.literal(hit) === 'true' ? 'false' : 'true');
+      t.fail = 'write2'; await t.write(); const p = t.done[0], r = CONTS.find(r => p.startsWith(r.dir + '/')); r.docs.forEach(d => d.dirty && d.reset()); t.fail = ''; const s = await t.write();
+      const changed = [...t.disk].filter(([p, v]) => !(v.length === t.opened.get(p).length && v.every((x, i) => x === t.opened.get(p)[i]))).map(x => x[0]), other = r === o ? STORY : o; return { p, s, changed, want: [other.dir + '/0', other.dir + '/1'] }; })`);
+    if (!two) console.log('skip  a failed write over two containers: no settings');
+    else ok(/^Done/.test(two.s) && two.s.includes(`Also put back: ${two.p}.`) && two.changed.length && two.changed.every(p => two.want.includes(p)), 'a failed write, one of two changes undone, then a good write: the undone one is whole again: ' + JSON.stringify(two));
     // cars on two story saves: a copy of the story save is added under another name. Every changed save gets its car checksums,
     // not only the one on screen
     const cars = await b.evaluate(`(async () => { try {
