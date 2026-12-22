@@ -329,10 +329,10 @@ const files = filesOf(root);
           if (t.mode === 'cancel') throw new DOMException('The user aborted a request.', 'AbortError');
           if (t.during) t.during();
           let data = new Uint8Array(0);
-          return { createWritable: async () => { let buf; return { write: async x => { if (t.mode === 'full') throw new DOMException('disk full', 'QuotaExceededError'); buf = await store(x); }, close: async () => { data = t.picked = buf; } }; },
+          return { createWritable: async () => { let buf; return { write: async x => { if (t.mode === 'full') throw new DOMException('disk full', 'QuotaExceededError'); buf = await store(x); }, close: async () => { data = t.picked = buf; if (t.saving) t.saving(); } }; },
             getFile: async () => new Blob([t.mode === 'spoil' ? data.map((x, i) => i === 40 ? x ^ 1 : x) : data]) }; };
         t.open = () => { ${LOAD} t.disk = new Map([...FILES].map(([p, v]) => [p, v.slice()])); t.opened = new Map([...FILES].map(([p, v]) => [p, v.slice()]));
-          const disk = t.disk; HANDLES = new Map([...disk.keys()].map(p => [p, { createWritable: async () => { let buf; return { write: async x => { buf = await store(x); }, close: async () => { t.writes++; disk.set(p, buf); } }; }, getFile: async () => new Blob([disk.get(p)]) }])); };
+          const disk = t.disk; HANDLES = new Map([...disk.keys()].map(p => [p, { createWritable: async () => { let buf; return { write: async x => { buf = await store(x); }, close: async () => { t.writes++; disk.set(p, buf); if (t.writing) t.writing(); } }; }, getFile: async () => new Blob([disk.get(p)]) }])); };
         t.edit = v => { for (const d of STORY.docs) { if (d.dirty && !t.leaf) continue; if (t.leaf && t.leaf[0] !== d) continue; let hit = t.leaf && t.leaf[1];
             const walk = n => { if (hit) return; if (n.t === 'o') n.vals.forEach(walk); else if (n.t === 'a') n.items.forEach(walk); else if (/^\\d+$/.test(d.original(n))) hit = n; };
             walk(d.root); if (hit) { t.leaf = [d, hit]; d.set(hit, String(v)); return; } } };
@@ -362,6 +362,15 @@ const files = filesOf(root);
     ok(/ORIGINAL backup.*edited/.test(dl[0]) && /check that you have the zip/.test(dl[1]) && dl[2] === 1 && dl[3] === 0, 'a download first, then a write back: it still asks for the backup: ' + JSON.stringify(dl));
     const swap = await b.evaluate(`__wb('ok', async t => { const first = t.disk; t.during = () => { t.during = null; t.open(); }; const s = await t.write(); return [t.same(first, t.opened), t.writes, s]; })`);
     ok(swap[0] === true && swap[1] === 0 && /another save was opened/.test(swap[2]), 'another save opened while the backup is made: nothing is written: ' + JSON.stringify(swap));
+    for (const [when, what] of [['saving', 'while the backup is saved'], ['rebuilding', 'while the page rebuilds']]) {
+      const r = await b.evaluate(`__wb('ok', async t => { const first = t.disk; let n = 0; const swap = () => { if (!n++) t.open(); };
+        const seen = new MutationObserver(() => { if (/^Rebuilding/.test($('status').textContent)) swap(); });
+        if ('${when}' === 'saving') t.saving = swap; else seen.observe($('status'), { childList: true, characterData: true, subtree: true });
+        const s = await t.write(); seen.disconnect(); return [t.same(first, t.opened), t.writes, s, KEPT, n > 0]; })`);
+      ok(r[0] === true && r[1] === 0 && /another save was opened/.test(r[2]) && r[3] === false && r[4], `another save opened ${what}: nothing is written, and the new save has no backup yet: ` + JSON.stringify(r));
+    }
+    const late = await b.evaluate(`__wb('ok', async t => { let n = 0; t.writing = () => { if (!n++) t.open(); }; const s = await t.write(); return [t.same(FILES, t.opened), n > 0, s]; })`);
+    ok(late[0] === true && late[1], 'another save opened while the folder is written: the page holds the new save as it was opened: ' + JSON.stringify(late));
     // cars on two story saves: a copy of the story save is added under another name. Every changed save gets its car checksums,
     // not only the one on screen
     const cars = await b.evaluate(`(async () => { try {

@@ -151,7 +151,7 @@ details.colset .bits{padding:4px 0 14px 26px;font-size:13px}
   <ol id="steps">
     <li><b>Get the save</b><p><b>VIctory:</b> in the game press <b>F1</b> › <b>EXPORT SAVE</b>. The zip lands in <code>Saves</code> beside <code>game_scarlett_master.exe</code>.</p><p><b>larp, VODKA:</b> close the game. The save is the <code>saves</code> folder in <code>Larp\data\7952987A</code> (VODKA: <code>%LOCALAPPDATA%\larp\data\7952987A</code> (portable: <code>data\7952987A</code> beside <code>vodka.exe</code>)); copy it somewhere first as your backup.</p></li>
     <li><b>Edit</b><p>Open the zip or the folder here, change what you like, then press <b>Download edited save</b>.</p></li>
-    <li><b>Put it back</b><p><b>VIctory:</b> put the new zip in <code>Saves</code> and pick it in <b>F1</b> › <b>IMPORT SAVE</b>. VIctory backs up your current save first.</p><p><b>larp, VODKA:</b> with the game closed, unzip the new zip into the folder that holds <code>saves</code> and let it replace the files in <code>saves</code>.</p><p class="rwonly" hidden><b>Quicker, in Chrome or Edge:</b> open the folder with <b>Open saves folder to write back</b>, and the page writes the edited save straight into it (game closed). The page backs up the save as you opened it first. A download also downloads that backup. Writing back asks where to save it.</p></li>
+    <li><b>Put it back</b><p><b>VIctory:</b> put the new zip in <code>Saves</code> and pick it in <b>F1</b> › <b>IMPORT SAVE</b>. VIctory backs up your current save first.</p><p><b>larp, VODKA:</b> with the game closed, unzip the new zip into the folder that holds <code>saves</code> and let it replace the files in <code>saves</code>.</p><p class="rwonly" hidden><b>Quicker, in Chrome or Edge:</b> open the folder with <b>Open saves folder to write back</b>, and the page writes the edited save straight into it (game closed). The page backs up the save as you opened it first. The first download also downloads that backup. Writing back asks where to save it.</p></li>
   </ol>
   <p class="muted">Stuck, or found a bug? Ask in the <a href="https://discord.gg/JMUHz5CDF3">Discord server</a> or open an <a href="https://github.com/0x000NULL/gta6-save-editor/issues">issue</a>.</p>
 </header>
@@ -1838,9 +1838,10 @@ async function writeEdited(toFolder, opened) {
   if (!BACKED) backupOriginal();
   if (toFolder) {
     const files = new Map(changed.flatMap(r => ['0', '1'].map(f => [`${r.dir}/${f}`, (r.c.kind === 'settings' ? settingsOnly : out).get(`${r.dir}/${f}`)])));
+    const mine = FILES;   // another save can be opened while this one is written
     const rep = await writeOutputs(HANDLES, files), bad = rep.filter(x => !x[1]);
     if (bad.length) { status(`Written, but ${bad.map(x => x[0]).join(', ')} read back different: put the ORIGINAL backup zip back (unzip it into the folder you opened).`, 'bad'); return; }
-    for (const [p, b] of files) FILES.set(p, b);   // the folder now holds these: a further edit starts from them
+    for (const [p, b] of files) mine.set(p, b);   // the folder now holds these: a further edit starts from them
     $('review').hidden = true;
     status(`Done: ${changed.map(r => r.name.split('~')[0]).join(', ')} written into the folder and read back (${files.size} files). Start the game: it opens the edited save.`, 'ok');
     return;
