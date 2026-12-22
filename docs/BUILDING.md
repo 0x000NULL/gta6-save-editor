@@ -120,8 +120,11 @@ Deploys so far:
   commit 869908b. Then the checking limit shown, and a note when an empty tier has no stack (commit e7f1eca).
 - 2026-12-19: the chapter 2 skip also makes Lucia the character you play, and a red ! on the Money tab while checking or
   savings are over their caps (commit 766c95b).
+- 2026-12-22: a write back saves a backup first, reads it back, and writes nothing if that fails. "Back up original"
+  always gives the save as opened. A changed car on one story save gets its checksum when another save is on screen
+  (commit a2916c1).
 
-The live page is `build/editor.html` of commit 766c95b: 2,972,101 bytes, sha256 1640852c…06e711.
+The live page is `build/editor.html` of commit a2916c1: 2,977,555 bytes, sha256 e03d5d38…e72373.
 
 ## Inputs that are never committed
 
