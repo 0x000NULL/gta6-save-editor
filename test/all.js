@@ -29,7 +29,7 @@ const node = (name, needs, ...args) => step(name, needs, 'node', args);
 
 py('gamebuild: the exe is the build this page is for', [], 'gamebuild.py');
 py('build the page', [], 'mkeditor.py', 'build/editor.html');
-node('docs: every tab, quick change and button is in the docs', [], 'test/docs.js');
+node('docs: the tabs, quick changes and plain buttons are in the docs', [], 'test/docs.js');
 if (!quick) node('wbtest: JS signer = native signer', ['wbsnap.json'], 'wbtest.js');
 for (const [tag, dir] of [['LF', LF], ['REAL', REAL]]) {
   node(`coretest ${tag}: every container round-trips`, [dir], 'coretest.js', dir);

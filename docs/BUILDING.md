@@ -51,8 +51,9 @@ The tests use three saves dirs that hold what they need:
     LF=H:/GTA6/research-scratch/eg/editor/saves/0009000000000001/00000000-0000-0000-0000-00007952987a
     REAL=H:/GTA6/save-backups/real-saves-20261203-before-endgame/0009000000000001/00000000-0000-0000-0000-00007952987a
     PRO=H:/GTA6/save-backups/larp-saves-20261207-before-ch5/saves/0009000000000001/00000000-0000-0000-0000-00007952987a
-    node test/docs.js                       # every tab, quick change and button is named in PAGE.md or STORY-SKIP.md
-                                            # (--selftest checks the test); reads files only
+    node test/docs.js                       # the simple view's tabs, the quick changes and the buttons written as
+                                            # button('...') or <button> are named in PAGE.md or STORY-SKIP.md. It
+                                            # doesn't see buttons made another way. --selftest checks the test
     node coretest.js $LF                    # every container round-trips; writes out-story-{0,1}
     node test/e2e.js build/editor.html $LF $PRO  # headless Chrome: every tab, edits, rebuild, and (both saves are before
     node test/e2e.js build/editor.html $REAL     # chapter 2) a story skip to chapter 2 through the Missions tab,

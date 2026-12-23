@@ -44,7 +44,7 @@ If the very first file can't be written, the page says that nothing was written.
 
 "Download edited save" in the bar doesn't download yet. First the page lists what's going to change. It uses the same words the tabs used ("Money:
 Lucia's wallet: 20000 → 5000"). Most lines have an "undo". Under the list, "Download edited save" makes the zip. "Write into the folder" is there too
-when you opened the folder to write back. The first download also downloads the save as it was opened
+when you opened the folder to write back. "Back" closes the list, and your changes stay. The first download also downloads the save as it was opened
 (`… ORIGINAL backup ….zip`). "Back up original" in the bar does that any time, also after a write back. A write back
 still asks for its own backup after a download, because the page can't tell if a download was cancelled.
 
@@ -125,8 +125,8 @@ The presets are below the quick changes. They're made from the save you opened. 
 - "Story complete + max money + all collectibles" is the Missions tab's End of story, then those two quick changes.
 - There's a select with "Right after the prologue" and "Start of chapter 2" to "5", with "+ max money". "Skip there" opens the preview.
 
-The story part is the Missions tab's own skip. You get the same preview (including what a skip doesn't give), Apply,
-and one Undo. The Undo also takes back the quick changes the preset ran. That's because every block they change
+The story part is the Missions tab's own skip. You get the same preview (including what a skip doesn't give), "Apply",
+"Cancel" and one Undo. The Undo also takes back the quick changes the preset ran. That's because every block they change
 joins the skip's undo. The list before download shows it as a "Story:" line. Its undo takes back the last skip
 applied.
 
