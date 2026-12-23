@@ -126,8 +126,9 @@ Deploys so far:
 - 2026-12-22: a write back saves a backup first, reads it back, and writes nothing if that fails. "Back up original"
   always gives the save as opened. A changed car on one story save gets its checksum when another save is on screen
   (commit a2916c1).
+- 2026-12-23: long folder names wrap on the start page (commit f1bce93).
 
-The live page is `build/editor.html` of commit a2916c1: 2,977,555 bytes, sha256 e03d5d38…e72373.
+The live page is `build/editor.html` of commit f1bce93: 2,977,578 bytes, sha256 d64f7198…a24ee3e.
 
 ## Inputs that are never committed
 
