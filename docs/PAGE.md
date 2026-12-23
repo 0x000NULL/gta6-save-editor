@@ -2,7 +2,8 @@
 
 ## Opening and saving
 
-The page opens the zip from VIctory's F1 EXPORT SAVE (or a `saves` folder). You can edit any field of the story,
+The page opens the zip from VIctory's F1 EXPORT SAVE ("Open zip") or a `saves` folder ("Open folder"). You can also
+drop either one on the page. "Open another save" in the bar takes a new zip later. You can edit any field of the story,
 player and settings containers. Then you download a zip that F1 IMPORT SAVE takes.
 
 larp (https://git.larpcity.xyz/larpcity/larp) keeps the same containers in `Larp\data\7952987A\saves`. That's
@@ -41,8 +42,9 @@ If the very first file can't be written, the page says that nothing was written.
 
 ## Before it writes anything
 
-Before anything is written, the page lists what's going to change. It uses the same words the tabs used ("Money:
-Lucia's wallet: 20000 → 5000"). Most lines have an undo. The first download also downloads the save as it was opened
+"Download edited save" in the bar doesn't download yet. First the page lists what's going to change. It uses the same words the tabs used ("Money:
+Lucia's wallet: 20000 → 5000"). Most lines have an "undo". Under the list, "Download edited save" makes the zip. "Write into the folder" is there too
+when you opened the folder to write back. The first download also downloads the save as it was opened
 (`… ORIGINAL backup ….zip`). "Back up original" in the bar does that any time, also after a write back. A write back
 still asks for its own backup after a download, because the page can't tell if a download was cancelled.
 
@@ -50,14 +52,44 @@ Every save of build 1.0.2.1 has the things in `gamebuild.py` `SAVE`: the header 
 `MasterVersion.saveVersion`, and the 82 blocks of the schema. If a save doesn't, you get a warning that names the
 difference. You have to tick a box to download.
 
+## The tabs
+
+The page starts in the simple view, with seven tabs in plain words:
+
+- "Jason & Lucia": the relationship score, and each one's score toward the other. The game kept a score raised from
+  36 to 80 (tested 2026-12-01).
+- "Stats": kills, distances, skills and the other numbers the game counts. Type in the filter to find one. Stats at
+  zero are hidden until you untick "only stats above zero". The table shows the first 400 matches.
+- "Items": what Jason and Lucia have, with a count you can change. Ammo counts were tested in game. Only items with a
+  name in the game's English text are listed. You can't add an item that isn't in the save.
+- "Money": see [Money](#money).
+- "Cars": each owned car's model, plate and body damage. A plate takes up to 8 characters. The repair button takes the
+  dents off. The tests check that the page writes both right. There's no record of a check of either in the game.
+- "Missions": every mission in story order, see [STORY-SKIP.md](STORY-SKIP.md). A chapter you haven't reached has
+  "Skip to the start". Once a skip is applied there's an "Undo: ..." button for it, and "Cancel" closes a preview.
+- "Collectibles": every collectible by set. Tick one to mark it found, or use "mark all found" on a set.
+
+If the zip holds more than one story save, "Save files" at the bottom lists them. "Edit this save instead" switches.
+
+### Expert mode
+
+"Show expert tools" is under Expert mode at the bottom of the page. The browser remembers it. It adds:
+
+- the Unlocks and Phone & media tabs, a tab with every block, and a search
+- the player profile and the settings
+- in the vehicles tab: where a car is parked, its parts and paint, and a look code you can paste onto another car
+- the bank ledger, and stats and items without a known name
+- "raw JSON" on a block. "apply" keeps your text if it's valid JSON, and "back" drops it. Nothing else checks it, and
+  the game reads what it finds.
+
 ## Quick changes
 
 These are above each tab. Each one goes through the tabs' setters:
 
-- max money: $20,000 in Jason's and Lucia's wallets, and in Jason's home stash while there is one. That's the cap
+- "Max money": $20,000 in Jason's and Lucia's wallets, and in Jason's home stash while there is one. That's the cap
   of the slot they're in. Checking and savings are set in the Money tab.
-- all collectibles: every one the save lists
-- everything unlocked: 818 items that the game's own awards unlock and nothing locks again (`names/mkunlocks.py`).
+- "All collectibles": every one the save lists
+- "Everything unlocked": 818 items that the game's own awards unlock and nothing locks again (`names/mkunlocks.py`).
   This hasn't been checked in game.
 
 ## Money
@@ -76,7 +108,7 @@ An empty account or wallet has no stack, so it can't be set. A change also moves
 stats, and an account change adds one entry to the ledger (ScriptBankLedger) with the difference. The checking list
 keeps 100 entries, so the oldest one goes.
 
-If a tier holds more than its cap, the tab says so and offers Fix. Fix moves the extra up into the higher tiers and
+If a tier holds more than its cap, the tab says so and offers "Fix". It moves the extra up into the higher tiers and
 keeps the total. A mod menu can put savings past its tier caps. Then the game doesn't count the savings goals, and
 the checking limit stays low. One player fixed that by hand this way and got the $500,000 checking limit back.
 
@@ -91,7 +123,7 @@ The page hasn't loaded an account change or a Fix in the game itself yet. The re
 The presets are below the quick changes. They're made from the save you opened. No save is hosted anywhere.
 
 - "Story complete + max money + all collectibles" is the Missions tab's End of story, then those two quick changes.
-- There's a select with "Right after the prologue" and "Start of chapter 2" to "5", with "+ max money".
+- There's a select with "Right after the prologue" and "Start of chapter 2" to "5", with "+ max money". "Skip there" opens the preview.
 
 The story part is the Missions tab's own skip. You get the same preview (including what a skip doesn't give), Apply,
 and one Undo. The Undo also takes back the quick changes the preset ran. That's because every block they change
