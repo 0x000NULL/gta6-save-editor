@@ -2,7 +2,7 @@
 
 This repo builds `editor.html`, a save editor for GTA VI that runs in the browser. It's for the story saves of
 title build v1.0.2.1 on Xbox Series. The live page is at
-https://projects.ethanaldrich.net/gta6-save-editor/editor.html.
+https://vicehook.com/save-editor/editor.html.
 
 You open your save, change what you want, and download a new one the game loads. It runs in your browser. Nothing you
 open in it gets uploaded.
@@ -10,7 +10,7 @@ open in it gets uploaded.
 It's MIT licensed (see [LICENSE](LICENSE)). The inputs the build reads from the game (the `*.json` and `*.bin` files)
 aren't committed.
 
-[`FORMAT.txt`](https://projects.ethanaldrich.net/gta6-save-editor/FORMAT.txt) on the project page has the save
+[`FORMAT.txt`](https://vicehook.com/save-editor/FORMAT.txt) on the project page has the save
 format. There's a longer write-up on my blog:
 [Reverse-engineering GTA VI's save files](https://ethanaldrich.org/blog/gta6-save-format).
 
@@ -98,9 +98,9 @@ of the code myself and review the rest. I test releases in the game before they 
 
 - [ViceHook](https://github.com/0x000NULL/vicehook) is a script hook, .asi plugin loader and mod menu (ViceMenu) for
   GTA VI story mode on Xbox Series. It works under any Xbox compatibility layer.
-  [Project page](https://projects.ethanaldrich.net/vicehook/)
+  [Project page](https://vicehook.com/)
 - [vicerpf](https://github.com/0x000NULL/vicerpf) is an OpenIV-style tool for GTA VI's RPF9 archives: list, extract,
-  search, mount, convert and repack. [Project page](https://projects.ethanaldrich.net/vicerpf/)
-- Format write-ups: [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html) (GTA VI's natives and
-  script VM), [RPF9 archives](https://projects.ethanaldrich.net/vicerpf/FORMAT.txt.html) and
-  [save files](https://projects.ethanaldrich.net/gta6-save-editor/FORMAT.txt.html)
+  search, mount, convert and repack. [Project page](https://vicehook.com/vicerpf/)
+- Format write-ups: [NATIVES.txt](https://vicehook.com/NATIVES.txt.html) (GTA VI's natives and
+  script VM), [RPF9 archives](https://vicehook.com/vicerpf/FORMAT.txt.html) and
+  [save files](https://vicehook.com/save-editor/FORMAT.txt.html)
