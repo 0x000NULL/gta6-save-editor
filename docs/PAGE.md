@@ -23,6 +23,11 @@ install. So its `saves` folder is in `data\7952987A` there. Its launcher keeps b
 So a backup never gets mixed into the live save. A round trip of every container VODKA wrote is part of
 `node test/all.js` (`coretest VODKA`). An edited save hasn't been loaded in the game under VODKA yet.
 
+A mod can store files of its own inside a save, next to the game's two. Then the game's save isn't file 0 any more. The
+page reads the container's `manifest` to find "Save Game Data" and "Save Game Header". It writes your changes back to
+those same two files and leaves the mod's files as they are. Without a manifest it can read, it takes files 0 and 1.
+`test/modded.js` checks this on made-up saves. A save edited this way hasn't been loaded in the game yet.
+
 A PlayStation save (an `sdimg_…` file, a Sony PFS image) is encrypted with the console's own key. The page says
 what it is and can't open it.
 

@@ -579,11 +579,13 @@ const docOf = name => { const k = blockIndex(name); return k < 0 ? null : STORY.
 function containersOf(files) {
   const byDir = new Map();
   for (const p of files.keys()) {
-    const m = /^(.*\/)?([^/]+~[0-9A-Fa-f]{16})\/v(\d+)\/([01]|manifest)$/.exec(p); if (!m) continue;
+    const m = /^(.*\/)?([^/]+~[0-9A-Fa-f]{16})\/v(\d+)\/(\d+|manifest)$/.exec(p); if (!m) continue;
     const key = (m[1] || '') + m[2], v = +m[3], cur = byDir.get(key);
     if (!cur || v > cur.v) byDir.set(key, { name: m[2], dir: `${key}/v${v}`, v });
   }
-  return [...byDir.values()].filter(x => files.has(`${x.dir}/0`) && files.has(`${x.dir}/1`));
+  // p0, p1: the files that hold the save and its header, 0 and 1 unless a mod put blobs of its own in front of them
+  return [...byDir.values()].map(x => { const n = SaveCore.blobNumbers(files.get(`${x.dir}/manifest`)); return { ...x, p0: `${x.dir}/${n.data}`, p1: `${x.dir}/${n.header}` }; })
+    .filter(x => files.has(x.p0) && files.has(x.p1));
 }
 function load(files) {
   // Every container is opened before the page lets go of the save it has: after a write that failed, the folder itself may
@@ -592,7 +594,7 @@ function load(files) {
   const fail = why => { throw new Error(TORN.size ? `${why}. The save from before is still open on this page. Its last write into the folder failed. ${tornText(TORN)}` : why); };
   if (!found.length) fail('no save containers found (looked for <name>~<16 hex>/vN/0 and /1)');
   for (const f of found) {
-    let c; try { c = SaveCore.openContainer(files.get(`${f.dir}/0`), files.get(`${f.dir}/1`)); } catch (e) { fail(`${f.dir}/0: ${e.message}`); }
+    let c; try { c = SaveCore.openContainer(files.get(f.p0), files.get(f.p1)); } catch (e) { fail(`${f.p0}: ${e.message}`); }
     const rec = { ...f, c };
     if (c.jsav) rec.docs = c.jsav.entries.map(e => new Doc(e.text, refreshDirty));
     else if (c.kind === 'settings') rec.docs = [new Doc(new TextDecoder().decode(c.raw), refreshDirty)];
@@ -1836,8 +1838,8 @@ async function buildOutputs() {
     const want = r.c.jsav ? SaveCore.buildJsav(r.c.jsav) : r.c.raw;
     if (check.raw.length !== want.length || check.raw.some((x, i) => x !== want[i])) throw new Error('self-check failed for ' + r.name + ': the rebuilt save does not read back as edited');
     const target = r.c.kind === 'settings' ? settingsOnly : out;
-    target.set(`${r.dir}/0`, b0); target.set(`${r.dir}/1`, b1);
-    if (target === settingsOnly) settingsOnly.set(`${r.dir}/manifest`, FILES.get(`${r.dir}/manifest`));
+    if (target === settingsOnly) for (const [p, b] of FILES) if (p.startsWith(`${r.dir}/`)) settingsOnly.set(p, b);   // the manifest, and blobs that aren't the game's
+    target.set(r.p0, b0); target.set(r.p1, b1);
   }
   return { changed, out, settingsOnly };
 }
@@ -1859,7 +1861,7 @@ async function writeEdited(toFolder, opened, torn) {
   if (OPENED !== opened) throw new Error('another save was opened meanwhile, so nothing was written');
   if (!BACKED) backupOriginal();
   if (toFolder) {
-    const files = new Map(changed.flatMap(r => ['0', '1'].map(f => [`${r.dir}/${f}`, (r.c.kind === 'settings' ? settingsOnly : out).get(`${r.dir}/${f}`)])));
+    const files = new Map(changed.flatMap(r => [r.p0, r.p1].map(p => [p, (r.c.kind === 'settings' ? settingsOnly : out).get(p)])));
     const mine = FILES, undone = [...torn.keys()].filter(p => !files.has(p));   // left new by a failed write, and undone since: the old bytes go back
     for (const p of undone) files.set(p, mine.get(p));
     const rep = await writeOutputs(HANDLES, files).catch(e => {

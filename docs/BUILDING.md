@@ -70,11 +70,14 @@ The tests use three saves dirs that hold what they need:
     PLAYER=H:/GTA6/save-backups/discord-20261216
     node test/money.js build/editor.html $MONEY $PLAYER   # Money tab: names, tier sums, ledger entry, stat copy, Fix,
                                                           # collapse all; leaves test/out-story-money-{0,1}
+    node test/modded.js build/editor.html $LF             # made-up saves with a mod's files beside the game's two: opens,
+                                                          # edits as a zip and into a folder; leaves test/out-story-modded-{0,1}
     python -I gamecheck.py test/out-story-skip-0 test/out-story-skip-1  # the same on the e2e story skip's output
     python -I gamecheck.py test/out-story-preset-0 test/out-story-preset-1   # and on -preset-ch-*, -preset-prologue-*
 
 The saves dir holds one folder per container, the way VIctory and larp keep them: `SARC00NN~<16 hex>/vN/{0,1,manifest}`,
-`Player~…/vN/…` and `SettingsProfileSettings~…/vN/…`.
+`Player~…/vN/…` and `SettingsProfileSettings~…/vN/…`. A save with a mod's own files in it has higher numbers too. The
+manifest names every file in order, and `blobNumbers` in `savecore.tmpl.js` finds the game's two by name.
 
 Story skip (`storyskip.js`, data `storyflow.json`):
 

@@ -25,6 +25,8 @@ format. There's a longer write-up on my blog:
 - In Chrome and Edge you can also use "Open saves folder to write back". It writes the edited files over the ones
   you opened.
 
+Saves from a modded game open too. If a mod keeps files of its own inside the save, the page leaves them as they are.
+
 PlayStation saves (`sdimg_…` files) can't be opened. They're encrypted with the console's own key.
 
 Before it writes anything, the page lists every change. The first download also gives you a backup of the save as

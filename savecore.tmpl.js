@@ -147,15 +147,32 @@ function buildJsav(doc) {
   return out;
 }
 
-// A container: blob 0 and blob 1 as read from `vN\0` and `vN\1`.
+// Which files of `vN` hold the save. The manifest is a run of strings (u32 length, bytes): the container's name twice, then
+// one name per blob, in the order of the files 0, 1, 2 … The game writes its two as 0 and 1, but a mod can add blobs of its own
+// in front of them. Without a manifest that reads whole and names both exactly once, it's 0 and 1.
+const DATA_BLOB = 'Save Game Data', HEADER_BLOB = 'Save Game Header';
+function blobNumbers(manifest) {
+  const names = [], plain = { data: 0, header: 1 };
+  for (let at = 0; manifest && at < manifest.length;) {
+    if (at + 4 > manifest.length) return plain;
+    const n = u32(manifest, at); at += 4;
+    if (n > manifest.length - at) return plain;
+    names.push(td.decode(manifest.subarray(at, at + n))); at += n;
+  }
+  const blobs = names.slice(2), only = s => { const k = blobs.indexOf(s); return k === blobs.lastIndexOf(s) ? k : -1; };
+  const data = only(DATA_BLOB), header = only(HEADER_BLOB);
+  return names[0] !== names[1] || data < 0 || header < 0 ? plain : { data, header };
+}
+
+// A container: blob 0 (the save) and blob 1 (its header) as read from `vN\0` and `vN\1`, or the numbers blobNumbers gives.
 const KIND = { 1: 'story', 2: 'settings', 3: 'player' };
 const utf16 = (u, a, b) => { let s = ''; for (let i = a; i + 1 < b; i += 2) { const c = u[i] | u[i + 1] << 8; if (!c) break; s += String.fromCharCode(c); } return s; };
 function openContainer(b0, b1) {
   // A PlayStation save image (sdimg_*) is a Sony PFS image, magic 20130315 at +8, sealed with the console's own key.
   if (b0.length >= 16 && u32(b0, 8) === 20130315 && !u32(b0, 12)) throw new Error("this is an encrypted PlayStation save image (sdimg_…). It's locked to the console that made it, so it can't be opened here. The editor reads the Xbox build's saves that larp, VODKA and VIctory write");
-  if (td.decode(b0.subarray(0, 4)) !== 'ASAV') throw new Error('blob 0 is not an ASAV save');
-  if (u32(b0, 0x160) !== asavSum(b0)) throw new Error('blob 0 header checksum does not match');
-  if (b1 && (u32(b1, 8) !== joaat(b0) || u32(b1, 0xc) !== headerHash(b1))) throw new Error('blob 1 does not match blob 0');
+  if (td.decode(b0.subarray(0, 4)) !== 'ASAV') throw new Error('this is not a save the game wrote (it does not start with ASAV)');
+  if (u32(b0, 0x160) !== asavSum(b0)) throw new Error('the checksum in the save does not match');
+  if (b1 && (u32(b1, 8) !== joaat(b0) || u32(b1, 0xc) !== headerHash(b1))) throw new Error('the header file does not match the save');
   const kind = KIND[u32(b0, 8)] || 'unknown';
   const c = { kind, b0, b1, label: utf16(b0, 0x28, 0x128), slot: td.decode(b0.subarray(0x128, 0x150)).replace(/\0.*$/s, '') };
   if (u32(b0, 0x0c) & 2) {
@@ -249,6 +266,6 @@ function writeZip(files) {
   return new Blob([...parts, ...dir, end]);
 }
 
-return { joaat, headerHash, asavSum, ctr, lz4Decompress, lz4Compress, parseJsav, buildJsav, openContainer, buildContainer, readZip, writeZip, crc32 };
+return { joaat, headerHash, asavSum, ctr, lz4Decompress, lz4Compress, parseJsav, buildJsav, blobNumbers, openContainer, buildContainer, readZip, writeZip, crc32 };
 })();
 if (typeof module !== 'undefined') module.exports = SaveCore;

@@ -42,6 +42,8 @@ for (const [tag, dir] of [['LF', LF], ['REAL', REAL]]) {
   py(`gamecheck ${tag}: e2e preset chapter 3 + money`, [dir], 'gamecheck.py', 'test/out-story-preset-ch-0', 'test/out-story-preset-ch-1');
   if (tag === 'LF') py('gamecheck LF: e2e preset right after the prologue (from PRO)', [dir, PRO], 'gamecheck.py', 'test/out-story-preset-prologue-0', 'test/out-story-preset-prologue-1');
 }
+node('modded: saves with a mod\'s own blobs beside the game\'s', [LF], 'test/modded.js', 'build/editor.html', LF, ...(process.env.MODDED ? [process.env.MODDED] : []));
+py('gamecheck modded: the edited save', [LF], 'gamecheck.py', 'test/out-story-modded-0', 'test/out-story-modded-1');
 node('money: wallets, home stash, checking and savings tiers, Fix, collapse all', [MONEY], 'test/money.js', 'build/editor.html', MONEY, ...(fs.existsSync(PLAYER) ? [PLAYER] : []));
 py('gamecheck PLAYER: money Fix output', [PLAYER], 'gamecheck.py', 'test/out-story-money-0', 'test/out-story-money-1');
 node('coretest VODKA: every container round-trips', [VODKA], 'coretest.js', VODKA);
