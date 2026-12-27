@@ -107,8 +107,10 @@ above and `H:/GTA6/save-backups/{chapter1,openworld}-2026-11-30`.
 `test/flowdiff.js --selftest` reads SP (`newzip/`, `e2e-saves/`, the Lab Fees save),
 `H:/GTA6/save-backups/{chapter1,openworld}-2026-11-30` and `test-slots`.
 
-To deploy, copy `build/editor.html` to `projects.ethanaldrich.net/site/gta6-save-editor/`. Then deploy that folder
-with the steps in that repo's README ("GTA VI save editor").
+The page is at https://vicehook.com/save-editor/editor.html. The old address on projects.ethanaldrich.net goes there.
+To deploy, copy `build/editor.html` to `site/gta6-save-editor/` in the `projects.ethanaldrich.net` repo, build
+vicehook.com with that repo's `sites.py` and upload it. `sites.py` adds the site's own head tags and top links to the
+page, so the live file isn't the same as `build/editor.html`.
 
 Deploys so far:
 
@@ -130,8 +132,10 @@ Deploys so far:
   always gives the save as opened. A changed car on one story save gets its checksum when another save is on screen
   (commit a2916c1).
 - 2026-12-23: long folder names wrap on the start page (commit f1bce93).
+- 2026-12-27 11:48: saves that hold a mod's own files open (commit 922d3cd).
 
-The live page is `build/editor.html` of commit f1bce93: 2,977,578 bytes, sha256 d64f7198…a24ee3e.
+The live page is made from `build/editor.html` of commit 922d3cd: 2,979,001 bytes, sha256 a2eeaeba…b2f566c1. The live
+file itself has sha256 645bd6a5…0620dad6.
 
 ## Inputs that are never committed
 
