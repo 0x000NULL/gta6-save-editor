@@ -64,6 +64,8 @@ story skip.
 - An edited save loaded in the game under larp on 2026-12-07.
 - A chapter 2 start with Lucia as the character you play loaded in the game under larp on 2026-12-19. The game started
   What's in the Bag? by itself. The same skip without her loaded as Jason in free roam.
+- A test save with three extra files in it, the way a mod stores them, loaded in the game under larp on 2026-12-27 with
+  its edited money.
 
 Not tested: playing missions by hand after a skip, the rewards of the skipped missions, and browsers other than
 Chrome. Going back passes its tests, but I haven't loaded it in the game yet.
