@@ -133,9 +133,10 @@ Deploys so far:
   (commit a2916c1).
 - 2026-12-23: long folder names wrap on the start page (commit f1bce93).
 - 2026-12-27 11:48: saves that hold a mod's own files open (commit 922d3cd).
+- 2026-12-29 10:03: an intro, questions and a ViceHook link on the start page (commit 2f43e48).
 
-The live page is made from `build/editor.html` of commit 922d3cd: 2,979,001 bytes, sha256 a2eeaeba…b2f566c1. The live
-file itself has sha256 645bd6a5…0620dad6.
+The live page is made from `build/editor.html` of commit 2f43e48: 2,980,855 bytes, sha256 3c601c89…5b8e22f8. The live
+file itself has sha256 00391961…c90a0f8f.
 
 ## Inputs that are never committed
 
