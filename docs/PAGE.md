@@ -16,12 +16,22 @@ load checks passed on the rebuilt story save, and it was unzipped and read again
 game under larp the same day. That one was a chapter 5 start made by `test/mkskip.js` from the Lab Fees save. The
 game then autosaved "Starting From Zero".
 
-VODKA is a fork of larp. It writes the same containers in the same layout. Its
-data folder is `%LOCALAPPDATA%\larp\data` (the same one larp uses), or `data` beside `vodka.exe` for a portable
-install. So its `saves` folder is in `data\7952987A` there. Its launcher keeps backups beside `saves`, in
-`saves-backup-v1-<time>\saves`. When you open a folder above `saves`, folders below it named `saves-…` are left out.
-So a backup never gets mixed into the live save. A round trip of every container VODKA wrote is part of
-`node test/all.js` (`coretest VODKA`). An edited save hasn't been loaded in the game under VODKA yet.
+VODKA is a fork of larp. It writes the same containers in the same layout. To find its `saves` folder, open Saves in
+VODKA's launcher and press "Open folder". These are the folders in the code of VODKA 0.8.1 and AmericasLauncher 3.7.4:
+
+- With VODKA's launcher it's `%APPDATA%\app.skuza.vodka\data\7952987A\saves`. If there's already a `data` folder in the
+  game folder or beside the launcher on the first start, it uses that one.
+- For a portable install it's `data\7952987A\saves` beside `vodka.exe`.
+- If AmericasLauncher set it up, it's `%LOCALAPPDATA%\vodka\data\7952987A\saves`.
+- If you start `vodka.exe` without a launcher, it's `data\7952987A\saves` beside it. If there's no `data` folder there,
+  it's `%LOCALAPPDATA%\larp\data\7952987A\saves`, the same one larp uses.
+
+The other launchers are on https://vicehook.com/save-editor/save-location.html.
+
+VODKA's launcher keeps backups beside `saves`, in `saves-backup-v1-<time>\saves`. When you open a folder above `saves`,
+folders below it named `saves-…` are left out. So a backup never gets mixed into the live save. A round trip of every
+container VODKA wrote is part of `node test/all.js` (`coretest VODKA`). An edited save hasn't been loaded in the game
+under VODKA yet.
 
 A mod can store files of its own inside a save, next to the game's two. Then the game's save isn't file 0 any more. The
 page reads the container's `manifest` to find "Save Game Data" and "Save Game Header". It writes your changes back to

@@ -1,16 +1,17 @@
 # gta6-save-editor
 
-This repo builds `editor.html`, a save editor for GTA VI that runs in the browser. It's for the story saves of
-title build v1.0.2.1 on Xbox Series. The live page is at
-https://vicehook.com/save-editor/editor.html.
+A free GTA 6 save editor for larp, VODKA and VIctory saves on PC. It runs in your browser and nothing gets uploaded.
 
-You open your save, change what you want, and download a new one the game loads. It runs in your browser. Nothing you
-open in it gets uploaded.
+- Open the editor: https://vicehook.com/save-editor/editor.html
+- Find your save folder: https://vicehook.com/save-editor/save-location.html
+
+You open your save, change what you want, and download a new one the game loads. It's for the story saves of title
+build v1.0.2.1 on Xbox Series. This repo builds the page, `editor.html`.
 
 It's MIT licensed (see [LICENSE](LICENSE)). The inputs the build reads from the game (the `*.json` and `*.bin` files)
 aren't committed.
 
-[`FORMAT.txt`](https://vicehook.com/save-editor/FORMAT.txt) on the project page has the save
+[`FORMAT.txt`](https://vicehook.com/save-editor/FORMAT.txt.html) on the project page has the save
 format. There's a longer write-up on my blog:
 [Reverse-engineering GTA VI's save files](https://ethanaldrich.org/blog/gta6-save-format).
 
@@ -20,8 +21,12 @@ format. There's a longer write-up on my blog:
   it back in with F1 IMPORT SAVE.
 - larp doesn't have an export or import menu. Open the `saves` folder (`Larp\data\7952987A\saves`). Close the game,
   then unzip the download into the folder that holds `saves`.
-- VODKA works the same way as larp. Its `saves` folder is in `%LOCALAPPDATA%\larp\data\7952987A`. For a portable
-  install it's in `data\7952987A` beside `vodka.exe`.
+- VODKA works the same way as larp. To find its `saves` folder, open Saves in VODKA's launcher and press
+  "Open folder". That's normally `%APPDATA%\app.skuza.vodka\data\7952987A\saves`. For a portable install it's
+  `data\7952987A\saves` beside `vodka.exe`. If AmericasLauncher set it up, it's
+  `%LOCALAPPDATA%\vodka\data\7952987A\saves`. If you start `vodka.exe` without a launcher and there's no `data` folder
+  beside it, it's `%LOCALAPPDATA%\larp\data\7952987A\saves`.
+- The folders for other launchers are in [the full list](https://vicehook.com/save-editor/save-location.html).
 - In Chrome and Edge you can also use "Open saves folder to write back". It writes the edited files over the ones
   you opened.
 
@@ -66,6 +71,8 @@ story skip.
   What's in the Bag? by itself. The same skip without her loaded as Jason in free roam.
 - A test save with three extra files in it, the way a mod stores them, loaded in the game under larp on 2026-12-27 with
   its edited money.
+- Every save VODKA wrote opens and rebuilds byte for byte in the tests. An edited one hasn't been loaded in the game
+  under VODKA yet.
 
 Not tested: playing missions by hand after a skip, the rewards of the skipped missions, and browsers other than
 Chrome. Going back passes its tests, but I haven't loaded it in the game yet.
